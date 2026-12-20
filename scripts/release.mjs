@@ -5,7 +5,19 @@ import { readFileSync, writeFileSync } from "node:fs";
 const ci = process.argv.includes("--ci");
 
 function git(args) {
-  return execFileSync("git", args, { encoding: "utf8" }).trim();
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+}
+
+function configureCiIdentity() {
+  git(["config", "user.name", "github-actions[bot]"]);
+  git([
+    "config",
+    "user.email",
+    "41898282+github-actions[bot]@users.noreply.github.com",
+  ]);
 }
 
 function lastTag() {
@@ -40,6 +52,10 @@ function nextVersion(current, messages) {
 function releaseNotes(messages, version) {
   const lines = messages.map((message) => `- ${message.split("\n")[0]}`);
   return [`Release ${version}`, "", ...lines].join("\n");
+}
+
+if (ci) {
+  configureCiIdentity();
 }
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
