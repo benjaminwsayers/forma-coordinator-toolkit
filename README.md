@@ -110,6 +110,15 @@ Read-only MCP tools:
 - `list_reviews`
 - `list_issues`
 
+## Postman API Reference
+
+A Postman Collection v2.1 export of documented ACC / Forma endpoints lives in [`postman/`](postman/README.md):
+
+- [`postman/acc-api-reference.postman_collection.json`](postman/acc-api-reference.postman_collection.json)
+- [`postman/acc-local.postman_environment.json`](postman/acc-local.postman_environment.json)
+
+Import both files, then fill `client_id` and `client_secret` locally in **ACC – Local**. See [`postman/README.md`](postman/README.md) for import steps and the live-data safety reminder.
+
 ## Development
 
 ```bash
