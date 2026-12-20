@@ -58,4 +58,4 @@ npm run release
 git push origin main --follow-tags
 ```
 
-`npm run release` reads Conventional Commits since the last tag, updates `package.json`, and creates a local git tag. It does not publish to npm.
+`npm run release` reads Conventional Commits since the last tag, updates `package.json`, and creates a local git tag. It does not publish to npm. The GitHub Actions release workflow configures a bot git identity before tagging on `main`.
