@@ -1,1 +1,130 @@
-# forma-coordinator-toolkit
+# Forma / ACC Coordinator Toolkit
+
+Local CLI and MCP server for Autodesk Forma / ACC coordinator work. It wraps documented APS APIs for hub admin, Docs folders, permissions, reviews, and issues.
+
+This first release is **read-only**. It does not create, update, or delete Forma data.
+
+## Safety guarantees
+
+Live project data safety comes first.
+
+- CLI and MCP commands only perform read requests by default.
+- The APS HTTP client refuses `POST`, `PATCH`, `PUT`, and `DELETE` unless writes are explicitly unlocked.
+- MCP write tools stay disabled unless `FORMA_ALLOW_WRITES=true`. The default is `false`, and this release still registers read-only tools only.
+- Future write helpers must produce a dry-run plan, require `--apply`, ask for interactive confirmation, and save a local JSON snapshot before any mutation.
+- Tokens live outside the repository in `~/.forma-toolkit/` with restrictive POSIX permissions.
+- `.env`, token caches, and snapshot directories are gitignored.
+- Tests and fixtures use invented example IDs only.
+
+## Requirements
+
+- Node.js 20 or later
+- npm
+- An APS app with a callback URL of `http://localhost:8787/callback`
+- The APS Client ID added as a custom integration on the Forma / ACC hub
+
+No Docker, cloud hosting, or web UI is required.
+
+## Quick start
+
+```bash
+git clone https://github.com/benjaminwsayers/forma-coordinator-toolkit.git
+cd forma-coordinator-toolkit
+npm install
+npm run build
+cp .env.example .env
+```
+
+Edit `.env` with your APS app credentials, then:
+
+```bash
+npx forma auth login
+npx forma auth status
+npx forma hubs list
+```
+
+## APS app setup
+
+1. Create an app at [https://aps.autodesk.com/myapps](https://aps.autodesk.com/myapps).
+2. Add the callback URL `http://localhost:8787/callback`.
+3. Copy the Client ID and Client Secret into local `.env`.
+4. Ask a hub admin to add the Client ID under Hub Admin → Custom Integrations.
+5. Sign in with `forma auth login`. The CLI opens a browser, listens on localhost, and stores tokens in `~/.forma-toolkit/tokens.json`.
+
+Default scopes are read-only:
+
+```text
+data:read account:read user-profile:read
+```
+
+## CLI examples
+
+```bash
+forma auth login
+forma auth status
+forma whoami
+forma hubs list
+forma hubs list --json
+forma projects list --hub b.hub-example-0001
+forma project users --project b.project-example-0001
+forma folders tree --hub b.hub-example-0001 --project b.project-example-0001
+forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001
+forma reviews list --project b.project-example-0001
+forma issues list --project b.project-example-0001
+forma auth logout
+```
+
+Project IDs may be supplied with or without the Data Management `b.` prefix. Admin, permissions, and issues calls strip the prefix automatically.
+
+## MCP server
+
+Build first, then point Cursor or Claude Desktop at the local stdio server.
+
+Cursor (`.cursor/mcp.json`) or Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "forma": {
+      "command": "node",
+      "args": ["/absolute/path/to/forma-coordinator-toolkit/dist/mcp/index.js"],
+      "env": {
+        "FORMA_ALLOW_WRITES": "false"
+      }
+    }
+  }
+}
+```
+
+The MCP process reads `.env` from the current working directory and uses the same local token cache as the CLI. Run `forma auth login` before starting the server.
+
+Read-only MCP tools:
+
+- `whoami`
+- `auth_status`
+- `list_hubs`
+- `list_projects`
+- `list_project_users`
+- `list_folder_tree`
+- `audit_folder_permissions`
+- `list_reviews`
+- `list_issues`
+
+## Development
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and commit workflow.
+
+## Scope
+
+This toolkit covers Autodesk ACC / Forma wrappers, connectors, and coordinator automation. It does not include naming-standard checks or information-requirement tooling.
+
+## License
+
+MIT

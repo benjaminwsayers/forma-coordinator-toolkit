@@ -1,0 +1,17 @@
+{
+  "pagination": { "limit": 100, "offset": 0, "totalResults": 2 },
+  "results": [
+    {
+      "id": "issue-example-0001",
+      "displayId": 12,
+      "title": "Example clash follow-up",
+      "status": "open"
+    },
+    {
+      "id": "issue-example-0002",
+      "displayId": 13,
+      "title": "Example closed issue",
+      "status": "closed"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "forma-coordinator-toolkit",
+  "version": "0.1.0",
+  "description": "Local, read-only-by-default CLI and MCP server for Autodesk Forma / ACC coordinator workflows.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "forma": "./dist/cli/index.js",
+    "forma-mcp": "./dist/mcp/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    ".env.example"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "lint": "eslint .",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "forma": "node dist/cli/index.js",
+    "mcp": "node dist/mcp/index.js",
+    "release": "node scripts/release.mjs"
+  },
+  "keywords": [
+    "autodesk",
+    "forma",
+    "acc",
+    "bim",
+    "mcp",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/benjaminwsayers/forma-coordinator-toolkit.git"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "commander": "^14.0.2",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.19.1",
+    "eslint": "^10.17.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.1"
+  }
+}
