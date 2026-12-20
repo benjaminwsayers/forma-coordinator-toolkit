@@ -1,0 +1,17 @@
+{
+  "jsonapi": { "version": "1.0" },
+  "links": {
+    "self": { "href": "/project/v1/hubs?page=1" }
+  },
+  "data": [
+    {
+      "type": "hubs",
+      "id": "b.hub-example-0002",
+      "attributes": {
+        "name": "Example Hub Two",
+        "region": "US",
+        "extension": { "type": "hubs:autodesk.bim360:Account" }
+      }
+    }
+  ]
+}

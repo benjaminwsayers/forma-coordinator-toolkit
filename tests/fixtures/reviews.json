@@ -1,0 +1,17 @@
+{
+  "pagination": { "limit": 50, "offset": 0, "totalResults": 2 },
+  "results": [
+    {
+      "id": "review-example-0001",
+      "name": "WIP review",
+      "status": "OPEN",
+      "sequenceId": 1
+    },
+    {
+      "id": "review-example-0002",
+      "name": "Closed review",
+      "status": "CLOSED",
+      "sequenceId": 2
+    }
+  ]
+}

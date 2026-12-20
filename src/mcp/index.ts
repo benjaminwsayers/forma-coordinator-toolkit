@@ -1,0 +1,238 @@
+#!/usr/bin/env node
+import { McpServer } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import * as z from "zod/v4";
+import { loadDotEnv } from "../core/env.js";
+import { createSession } from "../core/session.js";
+import {
+  auditPermissions,
+  exportProjectUsers,
+  getAuthStatus,
+  getFolderTree,
+  listHubs,
+  listIssues,
+  listProjects,
+  listReviews,
+  whoami,
+} from "../tools/index.js";
+
+loadDotEnv();
+
+function textResult(value: unknown) {
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],
+  };
+}
+
+function errorResult(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return {
+    content: [{ type: "text" as const, text: message }],
+    isError: true,
+  };
+}
+
+function createServer(): McpServer {
+  const server = new McpServer({
+    name: "forma-coordinator-toolkit",
+    version: "0.1.0",
+  });
+
+  const writesEnabled = process.env.FORMA_ALLOW_WRITES === "true";
+  if (writesEnabled) {
+    console.error(
+      "FORMA_ALLOW_WRITES=true, but this release still registers read-only tools only.",
+    );
+  } else {
+    console.error("Forma MCP server running in read-only mode.");
+  }
+
+  server.registerTool(
+    "whoami",
+    {
+      description: "Verify APS login and return the current user profile.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(await whoami({ api: session.api, config: session.config }));
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "auth_status",
+    {
+      description: "Show local APS login status, expiry, and scopes.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      try {
+        const session = createSession({
+          allowWrites: false,
+          requireClientId: false,
+        });
+        return textResult(getAuthStatus(session.config));
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_hubs",
+    {
+      description: "List accessible Forma / ACC hubs.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(await listHubs({ api: session.api, config: session.config }));
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_projects",
+    {
+      description: "List projects in a hub.",
+      inputSchema: z.object({
+        hubId: z.string().describe("Hub ID, usually prefixed with b."),
+      }),
+    },
+    async ({ hubId }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(
+          await listProjects({ api: session.api, config: session.config }, hubId),
+        );
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_project_users",
+    {
+      description:
+        "Read-only export of project members, roles, companies, and product access.",
+      inputSchema: z.object({
+        projectId: z.string().describe("Project ID, with or without the b. prefix"),
+      }),
+    },
+    async ({ projectId }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(
+          await exportProjectUsers(
+            { api: session.api, config: session.config },
+            projectId,
+          ),
+        );
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_folder_tree",
+    {
+      description: "Read-only Docs folder hierarchy for a project.",
+      inputSchema: z.object({
+        hubId: z.string(),
+        projectId: z.string(),
+        maxDepth: z.number().int().positive().optional(),
+      }),
+    },
+    async ({ hubId, projectId, maxDepth }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(
+          await getFolderTree(
+            { api: session.api, config: session.config },
+            { hubId, projectId, maxDepth },
+          ),
+        );
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "audit_folder_permissions",
+    {
+      description: "Read-only Docs folder permission audit for a project.",
+      inputSchema: z.object({
+        hubId: z.string(),
+        projectId: z.string(),
+        maxDepth: z.number().int().positive().optional(),
+      }),
+    },
+    async ({ hubId, projectId, maxDepth }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(
+          await auditPermissions(
+            { api: session.api, config: session.config },
+            { hubId, projectId, maxDepth },
+          ),
+        );
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_reviews",
+    {
+      description: "Read-only list of ACC reviews with summary counts.",
+      inputSchema: z.object({
+        projectId: z.string(),
+      }),
+    },
+    async ({ projectId }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(
+          await listReviews({ api: session.api, config: session.config }, projectId),
+        );
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_issues",
+    {
+      description: "Read-only list of ACC issues with summary counts.",
+      inputSchema: z.object({
+        projectId: z.string(),
+      }),
+    },
+    async ({ projectId }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(
+          await listIssues({ api: session.api, config: session.config }, projectId),
+        );
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  return server;
+}
+
+void serveStdio(createServer);
