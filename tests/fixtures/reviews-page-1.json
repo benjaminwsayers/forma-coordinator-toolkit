@@ -1,0 +1,20 @@
+{
+  "pagination": {
+    "limit": 50,
+    "offset": 0,
+    "totalResults": 2,
+    "nextUrl": "https://developer.api.autodesk.com/construction/reviews/v1/projects/b.project-example-0001/reviews?limit=50&offset=1"
+  },
+  "results": [
+    {
+      "id": "review-example-0001",
+      "name": "WIP review",
+      "status": "OPEN",
+      "sequenceId": 1,
+      "workflowId": "workflow-example-0001",
+      "currentStepId": "step-example-reviewer",
+      "currentStepDueDate": "2026-01-15T00:00:00.000Z",
+      "createdAt": "2026-01-10T09:00:00.000Z"
+    }
+  ]
+}

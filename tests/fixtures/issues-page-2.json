@@ -1,0 +1,14 @@
+{
+  "pagination": { "limit": 100, "offset": 1, "totalResults": 2 },
+  "results": [
+    {
+      "id": "issue-example-0002",
+      "displayId": 13,
+      "title": "Example closed issue",
+      "status": "closed",
+      "issueTypeId": "issue-type-example-0001",
+      "assignedTo": "user-example-0002",
+      "dueDate": "2025-12-01"
+    }
+  ]
+}
