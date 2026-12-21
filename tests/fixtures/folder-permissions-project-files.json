@@ -1,0 +1,33 @@
+[
+  {
+    "subjectId": "role-example-0001",
+    "subjectType": "ROLE",
+    "actions": ["VIEW", "DOWNLOAD", "COLLABORATE", "PUBLISH_MARKUP"],
+    "inheritActions": []
+  },
+  {
+    "subjectId": "company-example-0001",
+    "subjectType": "COMPANY",
+    "name": "",
+    "actions": ["VIEW", "DOWNLOAD", "COLLABORATE"],
+    "inheritActions": []
+  },
+  {
+    "subjectId": "user-example-0001",
+    "autodeskId": "EXAMPLEUSER1",
+    "subjectType": "USER",
+    "email": "alex.coordinator@example.com",
+    "userType": "PROJECT_ADMIN",
+    "subjectStatus": "ACTIVE",
+    "actions": [
+      "PUBLISH",
+      "VIEW",
+      "DOWNLOAD",
+      "COLLABORATE",
+      "PUBLISH_MARKUP",
+      "EDIT",
+      "CONTROL"
+    ],
+    "inheritActions": []
+  }
+]

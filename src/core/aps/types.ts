@@ -74,6 +74,10 @@ export interface FolderNode {
   children: FolderNode[];
 }
 
+export type PermissionSubjectType = "USER" | "COMPANY" | "ROLE";
+
+export type PermissionGrantKind = "explicit" | "inherited" | "both";
+
 export interface FolderPermissionRow {
   folderId: string;
   folderPath: string;
@@ -81,8 +85,54 @@ export interface FolderPermissionRow {
   subjectType: string;
   name: string;
   email?: string;
+  autodeskId?: string;
+  userType?: string;
+  subjectStatus?: string;
   actions: string[];
   inheritActions: string[];
+  explicitActions: string[];
+  inheritedActions: string[];
+  effectiveActions: string[];
+  grant: PermissionGrantKind;
+  explicitLevel: string;
+  inheritedLevel: string;
+  effectiveLevel: string;
+}
+
+export interface PermissionSubject {
+  id: string;
+  type: string;
+  name: string;
+  email?: string;
+  key: string;
+}
+
+export interface PermissionMatrixCell {
+  grant: PermissionGrantKind;
+  explicitLevel: string;
+  inheritedLevel: string;
+  effectiveLevel: string;
+  explicitActions: string[];
+  inheritedActions: string[];
+  effectiveActions: string[];
+}
+
+export interface PermissionMatrixRow {
+  folderId: string;
+  folderPath: string;
+  cells: Record<string, PermissionMatrixCell | null>;
+}
+
+export interface PermissionMatrix {
+  folders: Array<{ id: string; path: string; name: string }>;
+  subjects: PermissionSubject[];
+  rows: PermissionMatrixRow[];
+}
+
+export interface FolderPermissionAudit {
+  tree: FolderNode[];
+  folders: Array<{ id: string; name: string; path: string }>;
+  rows: FolderPermissionRow[];
 }
 
 export interface ReviewSummary {

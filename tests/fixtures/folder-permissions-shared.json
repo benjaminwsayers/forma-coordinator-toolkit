@@ -1,0 +1,8 @@
+[
+  {
+    "subjectId": "role-example-0002",
+    "subjectType": "ROLE",
+    "actions": ["PUBLISH", "VIEW", "DOWNLOAD", "COLLABORATE", "PUBLISH_MARKUP"],
+    "inheritActions": []
+  }
+]

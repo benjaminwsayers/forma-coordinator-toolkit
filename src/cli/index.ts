@@ -25,6 +25,7 @@ import {
   runDoctor,
   usersAuditSheets,
   whoami,
+  writePermissionAuditExports,
 } from "../tools/index.js";
 import type { ProjectUsersAudit } from "../tools/users.js";
 import {
@@ -34,6 +35,7 @@ import {
   formatTable,
   printFolderTree,
   printJson,
+  printPermissionAuditSummary,
   printTable,
   resolveOutputFormat,
   writeFormattedOutput,
@@ -368,11 +370,13 @@ program
   .requiredOption("--project <project>", "Project name or ID")
   .option("--max-depth <n>", "Maximum folder depth", "12")
   .option("--json", "Print JSON")
+  .option("--out <dir>", "Write JSON, CSV, and XLSX matrix exports to a local directory")
   .action(async (options: {
     hub: string;
     project: string;
     maxDepth: string;
     json?: boolean;
+    out?: string;
   }) => {
     const session = createSession();
     const context = { api: session.api, config: session.config };
@@ -382,23 +386,17 @@ program
       projectId,
       maxDepth: Number(options.maxDepth),
     });
+    if (options.out) {
+      const exported = writePermissionAuditExports(audit, options.out);
+      process.stderr.write(
+        `Wrote ${exported.jsonPath}, ${exported.csvPath}, and ${exported.xlsxPath}\n`,
+      );
+    }
     if (options.json) {
       printJson(audit);
       return;
     }
-    process.stdout.write(
-      `Folders with permissions: ${audit.folderCount}; rows: ${audit.permissionCount}\n`,
-    );
-    printTable(
-      audit.rows.map((row) => ({
-        folder: row.folderPath,
-        subject: row.name,
-        type: row.subjectType,
-        actions: row.actions.join(","),
-        inherited: row.inheritActions.join(","),
-      })),
-      ["folder", "subject", "type", "actions", "inherited"],
-    );
+    printPermissionAuditSummary(audit);
   });
 
 const reviews = program.command("reviews").description("Review commands");

@@ -80,6 +80,7 @@ forma project users --project b.project-example-0001 --format csv
 forma project users --project b.project-example-0001 --format xlsx --out project-users.xlsx
 forma folders tree --hub b.hub-example-0001 --project b.project-example-0001
 forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001
+forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001 --out ./permission-audit
 forma reviews list --project b.project-example-0001
 forma reviews workflows --project b.project-example-0001
 forma issues list --project b.project-example-0001 --open --overdue
@@ -114,6 +115,8 @@ Cursor (`.cursor/mcp.json`) or Claude Desktop (`claude_desktop_config.json`):
 ```
 
 The MCP process reads `.env` from the current working directory and uses the same local token cache as the CLI. Run `forma auth login` before starting the server.
+
+`forma permissions audit` walks the Docs folder tree, resolves USER, COMPANY, and ROLE subjects, distinguishes inherited vs explicit grants, and can write a folder × subject matrix to local JSON, CSV, and XLSX files.
 
 Read-only MCP tools:
 

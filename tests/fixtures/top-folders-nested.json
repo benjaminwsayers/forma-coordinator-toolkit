@@ -1,0 +1,15 @@
+{
+  "jsonapi": { "version": "1.0" },
+  "data": [
+    {
+      "type": "folders",
+      "id": "urn:example:folder:project-files",
+      "attributes": { "name": "Project Files", "displayName": "Project Files" }
+    },
+    {
+      "type": "folders",
+      "id": "urn:example:folder:plans",
+      "attributes": { "name": "Plans", "displayName": "Plans" }
+    }
+  ]
+}

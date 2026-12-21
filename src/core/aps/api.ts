@@ -9,10 +9,13 @@ import {
   toDataManagementHubId,
   toDataManagementProjectId,
 } from "../ids.js";
+import { normalizePermissionRow } from "./permissions.js";
+import { buildSubjectDirectory } from "./subjects.js";
 import type {
   AccProjectDetails,
   CompanySummary,
   FolderNode,
+  FolderPermissionAudit,
   FolderPermissionRow,
   HubInspection,
   HubListFilters,
@@ -394,27 +397,34 @@ export class FormaApi {
     projectId: string;
     maxDepth?: number;
     maxFolders?: number;
-  }): Promise<FolderPermissionRow[]> {
+  }): Promise<FolderPermissionAudit> {
     const tree = await this.getFolderTree(input);
+    const folders = flattenFolders(tree);
+    const directory = buildSubjectDirectory(
+      await this.listProjectUsers(input.projectId),
+      (await this.listProjectCompanies(input.projectId)) ?? [],
+    );
     const rows: FolderPermissionRow[] = [];
 
-    for (const folder of flattenFolders(tree)) {
+    for (const folder of folders) {
       const permissions = await this.getFolderPermissions(input.projectId, folder.id);
       for (const permission of permissions) {
-        rows.push({
-          folderId: folder.id,
-          folderPath: folder.path,
-          subjectId: String(permission.subjectId ?? ""),
-          subjectType: String(permission.subjectType ?? ""),
-          name: String(permission.name ?? ""),
-          email: optionalString(permission.email),
-          actions: stringArray(permission.actions),
-          inheritActions: stringArray(permission.inheritActions),
-        });
+        const row = normalizePermissionRow({ folder, permission, directory });
+        if (row) {
+          rows.push(row);
+        }
       }
     }
 
-    return rows;
+    return {
+      tree,
+      folders: folders.map((folder) => ({
+        id: folder.id,
+        name: folder.name,
+        path: folder.path,
+      })),
+      rows,
+    };
   }
 
   async listReviews(

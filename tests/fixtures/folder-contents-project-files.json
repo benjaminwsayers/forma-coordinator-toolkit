@@ -1,0 +1,20 @@
+{
+  "jsonapi": { "version": "1.0" },
+  "data": [
+    {
+      "type": "folders",
+      "id": "urn:example:folder:wip",
+      "attributes": { "name": "WIP", "displayName": "WIP" }
+    },
+    {
+      "type": "folders",
+      "id": "urn:example:folder:shared",
+      "attributes": { "name": "Shared", "displayName": "Shared" }
+    },
+    {
+      "type": "items",
+      "id": "urn:example:item:readme",
+      "attributes": { "displayName": "readme.txt" }
+    }
+  ]
+}
