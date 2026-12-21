@@ -74,7 +74,9 @@ forma project users --project b.project-example-0001
 forma folders tree --hub b.hub-example-0001 --project b.project-example-0001
 forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001
 forma reviews list --project b.project-example-0001
-forma issues list --project b.project-example-0001
+forma reviews workflows --project b.project-example-0001
+forma issues list --project b.project-example-0001 --open --overdue
+forma issues list --project b.project-example-0001 --format csv --output issues.csv
 forma auth logout
 ```
 
@@ -113,6 +115,7 @@ Read-only MCP tools:
 - `list_folder_tree`
 - `audit_folder_permissions`
 - `list_reviews`
+- `list_review_workflows`
 - `list_issues`
 
 ## Postman API Reference

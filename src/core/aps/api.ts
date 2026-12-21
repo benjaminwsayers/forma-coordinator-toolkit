@@ -1,5 +1,5 @@
 import { APS_USERINFO_URL } from "../config.js";
-import type { ApsHttpClient } from "../http.js";
+import type { ApsHttpClient, QueryValue } from "../http.js";
 import {
   encodePathSegment,
   toAccProjectId,
@@ -12,10 +12,12 @@ import type {
   HubSummary,
   HubWarning,
   IssueSummary,
+  IssueTypeSummary,
   JsonApiResource,
   ProjectSummary,
   ProjectUserSummary,
   ReviewSummary,
+  ReviewWorkflowSummary,
   StatusCounts,
 } from "./types.js";
 
@@ -220,10 +222,18 @@ export class FormaApi {
     return rows;
   }
 
-  async listReviews(projectId: string): Promise<ReviewSummary[]> {
+  async listReviews(
+    projectId: string,
+    filters: { status?: string } = {},
+  ): Promise<ReviewSummary[]> {
+    const query: Record<string, QueryValue> = { limit: 50 };
+    if (filters.status) {
+      query["filter[status]"] = filters.status;
+    }
+
     const reviews = await this.http.getOffsetPages<Record<string, unknown>>(
       `/construction/reviews/v1/projects/${encodePathSegment(projectId)}/reviews`,
-      { limit: 50 },
+      query,
       50,
     );
     return reviews.map((review) => ({
@@ -231,16 +241,71 @@ export class FormaApi {
       name: String(review.name ?? ""),
       status: String(review.status ?? "UNKNOWN"),
       sequenceId: optionalNumber(review.sequenceId),
+      workflowId: optionalString(review.workflowId),
+      currentStepId: optionalString(review.currentStepId),
+      currentStepDueDate: optionalString(review.currentStepDueDate),
       createdAt: optionalString(review.createdAt),
+      updatedAt: optionalString(review.updatedAt),
       finishedAt: optionalString(review.finishedAt),
     }));
   }
 
-  async listIssues(projectId: string): Promise<IssueSummary[]> {
+  async listReviewWorkflows(projectId: string): Promise<ReviewWorkflowSummary[]> {
+    const path =
+      `/construction/reviews/v1/projects/${encodePathSegment(projectId)}/workflows`;
+    const [active, inactive] = await Promise.all([
+      this.http.getOffsetPages<Record<string, unknown>>(
+        path,
+        { limit: 50, "filter[status]": "ACTIVE" },
+        50,
+      ),
+      this.http.getOffsetPages<Record<string, unknown>>(
+        path,
+        { limit: 50, "filter[status]": "INACTIVE" },
+        50,
+      ),
+    ]);
+
+    return [...active, ...inactive].map((workflow) => {
+      const steps = Array.isArray(workflow.steps)
+        ? workflow.steps.map((step) => {
+            const item = isRecord(step) ? step : {};
+            return {
+              id: String(item.id ?? ""),
+              name: String(item.name ?? item.id ?? ""),
+              type: optionalString(item.type),
+            };
+          })
+        : [];
+      return {
+        id: String(workflow.id ?? ""),
+        name: String(workflow.name ?? ""),
+        status: String(workflow.status ?? "UNKNOWN"),
+        description: optionalString(workflow.description),
+        stepCount: steps.length,
+        steps,
+        createdAt: optionalString(workflow.createdAt),
+        updatedAt: optionalString(workflow.updatedAt),
+      };
+    });
+  }
+
+  async listIssues(
+    projectId: string,
+    filters: { status?: string; assignedTo?: string } = {},
+  ): Promise<IssueSummary[]> {
     const accProjectId = toAccProjectId(projectId);
+    const query: Record<string, QueryValue> = { limit: 100 };
+    if (filters.status) {
+      query["filter[status]"] = filters.status;
+    }
+    if (filters.assignedTo) {
+      query["filter[assignedTo]"] = filters.assignedTo;
+    }
+
     const issues = await this.http.getOffsetPages<Record<string, unknown>>(
       `/construction/issues/v1/projects/${encodePathSegment(accProjectId)}/issues`,
-      { limit: 100 },
+      query,
       100,
     );
     return issues.map((issue) => ({
@@ -248,8 +313,33 @@ export class FormaApi {
       displayId: optionalNumber(issue.displayId),
       title: String(issue.title ?? ""),
       status: String(issue.status ?? "unknown"),
+      issueTypeId: optionalString(issue.issueTypeId),
+      issueSubtypeId: optionalString(issue.issueSubtypeId),
       assignedTo: optionalString(issue.assignedTo),
+      assignedToType: optionalString(issue.assignedToType),
       dueDate: optionalString(issue.dueDate),
+    }));
+  }
+
+  async listIssueTypes(projectId: string): Promise<IssueTypeSummary[]> {
+    const accProjectId = toAccProjectId(projectId);
+    const types = await this.http.getOffsetPages<Record<string, unknown>>(
+      `/construction/issues/v1/projects/${encodePathSegment(accProjectId)}/issue-types`,
+      { limit: 50, include: "subtypes" },
+      50,
+    );
+    return types.map((issueType) => ({
+      id: String(issueType.id ?? ""),
+      title: String(issueType.title ?? issueType.id ?? ""),
+      subtypes: Array.isArray(issueType.subtypes)
+        ? issueType.subtypes.map((subtype) => {
+            const item = isRecord(subtype) ? subtype : {};
+            return {
+              id: String(item.id ?? ""),
+              title: String(item.title ?? item.id ?? ""),
+            };
+          })
+        : [],
     }));
   }
 

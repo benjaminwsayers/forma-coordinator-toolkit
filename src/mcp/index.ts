@@ -14,6 +14,7 @@ import {
   listHubs,
   listIssues,
   listProjects,
+  listReviewWorkflows,
   listReviews,
   runDoctor,
   whoami,
@@ -224,7 +225,33 @@ function createServer(): McpServer {
   server.registerTool(
     "list_reviews",
     {
-      description: "Read-only list of ACC reviews with summary counts.",
+      description:
+        "Read-only list of project reviews with status, workflow, current step, and dates.",
+      inputSchema: z.object({
+        projectId: z.string(),
+        status: z.string().optional().describe("Optional review status filter, for example OPEN"),
+      }),
+    },
+    async ({ projectId, status }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(
+          await listReviews(
+            { api: session.api, config: session.config },
+            projectId,
+            { status },
+          ),
+        );
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_review_workflows",
+    {
+      description: "Read-only list of project review workflows and their steps.",
       inputSchema: z.object({
         projectId: z.string(),
       }),
@@ -233,7 +260,10 @@ function createServer(): McpServer {
       try {
         const session = createSession({ allowWrites: false });
         return textResult(
-          await listReviews({ api: session.api, config: session.config }, projectId),
+          await listReviewWorkflows(
+            { api: session.api, config: session.config },
+            projectId,
+          ),
         );
       } catch (error) {
         return errorResult(error);
@@ -244,16 +274,28 @@ function createServer(): McpServer {
   server.registerTool(
     "list_issues",
     {
-      description: "Read-only list of ACC issues with summary counts.",
+      description:
+        "Read-only list of project issues with status, type, assignee, and due date. Supports open, overdue, status, and assignee filters.",
       inputSchema: z.object({
         projectId: z.string(),
+        open: z.boolean().optional().describe("Only include issues that are not closed"),
+        overdue: z
+          .boolean()
+          .optional()
+          .describe("Only include open issues with a due date before today"),
+        status: z.string().optional().describe("Optional issue status filter"),
+        assignee: z.string().optional().describe("Optional assignee Autodesk ID filter"),
       }),
     },
-    async ({ projectId }) => {
+    async ({ projectId, open, overdue, status, assignee }) => {
       try {
         const session = createSession({ allowWrites: false });
         return textResult(
-          await listIssues({ api: session.api, config: session.config }, projectId),
+          await listIssues(
+            { api: session.api, config: session.config },
+            projectId,
+            { open, overdue, status, assignee },
+          ),
         );
       } catch (error) {
         return errorResult(error);

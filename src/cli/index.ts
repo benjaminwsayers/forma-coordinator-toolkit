@@ -15,11 +15,23 @@ import {
   listHubs,
   listIssues,
   listProjects,
+  listReviewWorkflows,
   listReviews,
   runDoctor,
   whoami,
 } from "../tools/index.js";
-import { printFolderTree, printJson, printTable } from "./format.js";
+import {
+  formatCsv,
+  formatJson,
+  formatTable,
+  printFolderTree,
+  printJson,
+  printTable,
+  resolveOutputFormat,
+  writeFormattedOutput,
+  type OutputFormat,
+  type TableCell,
+} from "./format.js";
 
 loadDotEnv();
 
@@ -309,60 +321,137 @@ program
     );
   });
 
-program
-  .command("reviews")
-  .description("Review commands")
+const reviews = program.command("reviews").description("Review commands");
+reviews
   .command("list")
+  .description("Read-only list of project reviews")
   .requiredOption("--project <projectId>", "Project ID")
+  .option("--status <status>", "Filter by review status, for example OPEN")
   .option("--json", "Print JSON")
-  .action(async (options: { project: string; json?: boolean }) => {
+  .option("--format <format>", "Output format: table, json, or csv", "table")
+  .option("--output <path>", "Write output to a local file instead of stdout")
+  .action(async (options: {
+    project: string;
+    status?: string;
+    json?: boolean;
+    format?: string;
+    output?: string;
+  }) => {
     const session = createSession();
     const result = await listReviews(
       { api: session.api, config: session.config },
       options.project,
+      { status: options.status },
     );
-    if (options.json) {
-      printJson(result);
-      return;
-    }
-    process.stdout.write(`Reviews: ${result.summary.total}\n`);
-    printJson(result.summary.byStatus);
-    printTable(
-      result.reviews.map((review) => ({
+    writeListOutput({
+      format: resolveOutputFormat(options),
+      outputPath: options.output,
+      jsonValue: result,
+      rows: result.reviews.map((review) => ({
         name: review.name,
         status: review.status,
+        workflow: review.workflowName ?? review.workflowId ?? "",
+        currentStep: review.currentStepName ?? review.currentStepId ?? "",
+        dueDate: review.currentStepDueDate ?? "",
+        createdAt: review.createdAt ?? "",
+        finishedAt: review.finishedAt ?? "",
         id: review.id,
       })),
-      ["name", "status", "id"],
+      columns: [
+        "name",
+        "status",
+        "workflow",
+        "currentStep",
+        "dueDate",
+        "createdAt",
+        "finishedAt",
+        "id",
+      ],
+    });
+  });
+
+reviews
+  .command("workflows")
+  .description("Read-only list of project review workflows")
+  .requiredOption("--project <projectId>", "Project ID")
+  .option("--json", "Print JSON")
+  .option("--format <format>", "Output format: table, json, or csv", "table")
+  .option("--output <path>", "Write output to a local file instead of stdout")
+  .action(async (options: {
+    project: string;
+    json?: boolean;
+    format?: string;
+    output?: string;
+  }) => {
+    const session = createSession();
+    const result = await listReviewWorkflows(
+      { api: session.api, config: session.config },
+      options.project,
     );
+    writeListOutput({
+      format: resolveOutputFormat(options),
+      outputPath: options.output,
+      jsonValue: result,
+      rows: result.workflows.map((workflow) => ({
+        name: workflow.name,
+        status: workflow.status,
+        steps: workflow.stepCount,
+        updatedAt: workflow.updatedAt ?? "",
+        id: workflow.id,
+      })),
+      columns: ["name", "status", "steps", "updatedAt", "id"],
+    });
   });
 
 program
   .command("issues")
   .description("Issue commands")
   .command("list")
+  .description("Read-only list of project issues")
   .requiredOption("--project <projectId>", "Project ID")
+  .option("--open", "Only include issues that are not closed")
+  .option("--overdue", "Only include open issues with a due date before today")
+  .option("--status <status>", "Filter by issue status, for example open")
+  .option("--assignee <assigneeId>", "Filter by assignee Autodesk ID")
   .option("--json", "Print JSON")
-  .action(async (options: { project: string; json?: boolean }) => {
+  .option("--format <format>", "Output format: table, json, or csv", "table")
+  .option("--output <path>", "Write output to a local file instead of stdout")
+  .action(async (options: {
+    project: string;
+    open?: boolean;
+    overdue?: boolean;
+    status?: string;
+    assignee?: string;
+    json?: boolean;
+    format?: string;
+    output?: string;
+  }) => {
     const session = createSession();
     const result = await listIssues(
       { api: session.api, config: session.config },
       options.project,
+      {
+        open: options.open,
+        overdue: options.overdue,
+        status: options.status,
+        assignee: options.assignee,
+      },
     );
-    if (options.json) {
-      printJson(result);
-      return;
-    }
-    process.stdout.write(`Issues: ${result.summary.total}\n`);
-    printJson(result.summary.byStatus);
-    printTable(
-      result.issues.map((issue) => ({
+    writeListOutput({
+      format: resolveOutputFormat(options),
+      outputPath: options.output,
+      jsonValue: result,
+      rows: result.issues.map((issue) => ({
         id: issue.displayId ?? issue.id,
         title: issue.title,
         status: issue.status,
+        type: issue.subtype ?? issue.type ?? "",
+        assignee: issue.assignedTo ?? "",
+        dueDate: issue.dueDate ?? "",
+        overdue: issue.overdue ?? false,
       })),
-      ["id", "title", "status"],
-    );
+      columns: ["id", "title", "status", "type", "assignee", "dueDate", "overdue"],
+    });
   });
 
 program
@@ -371,6 +460,30 @@ program
   .action(async () => {
     await import("../mcp/index.js");
   });
+
+function writeListOutput(input: {
+  format: OutputFormat;
+  outputPath?: string;
+  jsonValue: unknown;
+  rows: Array<Record<string, TableCell>>;
+  columns: string[];
+}): void {
+  switch (input.format) {
+    case "json":
+      writeFormattedOutput(formatJson(input.jsonValue), input.outputPath);
+      return;
+    case "csv":
+      writeFormattedOutput(formatCsv(input.rows, input.columns), input.outputPath);
+      return;
+    case "table":
+      writeFormattedOutput(formatTable(input.rows, input.columns), input.outputPath);
+      return;
+    default: {
+      const exhaustive: never = input.format;
+      throw new Error(`Unsupported format: ${String(exhaustive)}`);
+    }
+  }
+}
 
 program.parseAsync(process.argv).catch((error: unknown) => {
   const message = error instanceof ToolkitError || error instanceof Error

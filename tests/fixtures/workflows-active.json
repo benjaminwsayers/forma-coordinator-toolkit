@@ -1,0 +1,18 @@
+{
+  "pagination": { "limit": 50, "offset": 0, "totalResults": 1 },
+  "results": [
+    {
+      "id": "workflow-example-0001",
+      "name": "Design review",
+      "status": "ACTIVE",
+      "description": "Standard design coordination review",
+      "createdAt": "2025-11-01T08:00:00.000Z",
+      "updatedAt": "2026-01-05T08:00:00.000Z",
+      "steps": [
+        { "id": "step-example-initiator", "name": "Initiator", "type": "INITIATOR" },
+        { "id": "step-example-reviewer", "name": "Reviewer", "type": "REVIEWER" },
+        { "id": "step-example-approver", "name": "Approver", "type": "APPROVER" }
+      ]
+    }
+  ]
+}
