@@ -34,8 +34,18 @@ function routeFixture(url: string): Response {
   if (url.includes("/permissions")) {
     return jsonResponse(readFixture("folder-permissions.json"));
   }
+  if (url.includes("/construction/reviews/") && url.includes("/workflows")) {
+    const status = new URL(url).searchParams.get("filter[status]");
+    if (status === "INACTIVE") {
+      return jsonResponse(readFixture("workflows-inactive.json"));
+    }
+    return jsonResponse(readFixture("workflows-active.json"));
+  }
   if (url.includes("/construction/reviews/")) {
     return jsonResponse(readFixture("reviews.json"));
+  }
+  if (url.includes("/construction/issues/") && url.includes("/issue-types")) {
+    return jsonResponse(readFixture("issue-types.json"));
   }
   if (url.includes("/construction/issues/")) {
     return jsonResponse(readFixture("issues.json"));
@@ -90,7 +100,7 @@ describe("read-only tool handlers", () => {
     assert.equal(reviews.summary.byStatus.OPEN, 1);
 
     const issues = await listIssues(context, "b.project-example-0001");
-    assert.equal(issues.summary.total, 2);
+    assert.equal(issues.summary.total, 4);
     assert.equal(issues.summary.byStatus.open, 1);
   });
 });

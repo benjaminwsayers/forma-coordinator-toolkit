@@ -1,0 +1,21 @@
+{
+  "jsonapi": { "version": "1.0" },
+  "links": {
+    "self": { "href": "/project/v1/hubs/b.hub-example-0001/projects" },
+    "next": { "href": "https://developer.api.autodesk.com/project/v1/hubs/b.hub-example-0001/projects?page=1" }
+  },
+  "data": [
+    {
+      "type": "projects",
+      "id": "b.project-example-0001",
+      "attributes": {
+        "name": "Example Project",
+        "status": "active",
+        "extension": {
+          "type": "projects:autodesk.bim360:Project",
+          "data": { "projectType": "ACC" }
+        }
+      }
+    }
+  ]
+}

@@ -6,6 +6,12 @@ export { FormaApi } from "./core/aps/api.js";
 export { parseOutputFormat, toCsv, toXlsx } from "./core/export.js";
 export { createAdminReadLimiter, SlidingWindowRateLimiter } from "./core/rate-limit.js";
 export {
+  createSsaAssertion,
+  exchangeSsaAssertion,
+  inspectSsaConfig,
+  requestSsaAccessToken,
+} from "./core/auth/ssa.js";
+export {
   createDryRunPlan,
   prepareWrite,
   savePreWriteSnapshot,

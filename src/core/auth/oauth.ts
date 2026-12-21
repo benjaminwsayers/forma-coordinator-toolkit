@@ -122,7 +122,11 @@ async function postToken(
     );
   }
 
-  return (await response.json()) as TokenResponse;
+  const payload = (await response.json()) as TokenResponse;
+  if (!payload.access_token) {
+    throw new AuthError("APS token response did not include an access token.");
+  }
+  return payload;
 }
 
 function toStoredTokens(response: TokenResponse, fallbackScope: string): StoredTokens {
@@ -136,5 +140,6 @@ function toStoredTokens(response: TokenResponse, fallbackScope: string): StoredT
     expiresAt: Date.now() + response.expires_in * 1000,
     scope: response.scope ?? fallbackScope,
     obtainedAt: Date.now(),
+    authKind: "3-legged",
   };
 }

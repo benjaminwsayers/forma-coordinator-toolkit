@@ -1,0 +1,16 @@
+{
+  "pagination": { "limit": 50, "offset": 0, "totalResults": 1 },
+  "results": [
+    {
+      "id": "workflow-example-0002",
+      "name": "Legacy review",
+      "status": "INACTIVE",
+      "description": "Retired coordination workflow",
+      "createdAt": "2025-06-01T08:00:00.000Z",
+      "updatedAt": "2025-10-01T08:00:00.000Z",
+      "steps": [
+        { "id": "step-example-legacy", "name": "Legacy approver", "type": "APPROVER" }
+      ]
+    }
+  ]
+}

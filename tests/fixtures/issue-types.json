@@ -1,0 +1,34 @@
+{
+  "pagination": { "limit": 50, "offset": 0, "totalResults": 2 },
+  "results": [
+    {
+      "id": "issue-type-example-0001",
+      "title": "Coordination",
+      "isActive": true,
+      "subtypes": [
+        {
+          "id": "issue-subtype-example-0001",
+          "issueTypeId": "issue-type-example-0001",
+          "title": "Clash"
+        },
+        {
+          "id": "issue-subtype-example-0002",
+          "issueTypeId": "issue-type-example-0001",
+          "title": "Clearance"
+        }
+      ]
+    },
+    {
+      "id": "issue-type-example-0002",
+      "title": "Quality",
+      "isActive": true,
+      "subtypes": [
+        {
+          "id": "issue-subtype-example-0003",
+          "issueTypeId": "issue-type-example-0002",
+          "title": "Workmanship"
+        }
+      ]
+    }
+  ]
+}
