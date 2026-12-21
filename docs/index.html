@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forma coordinator toolkit demo</title>
+    <meta
+      name="description"
+      content="Static interactive demo of the read-only Forma / ACC coordinator CLI and MCP tools, using fictional example project data."
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#demo">Skip to demo</a>
+    <header class="site-header">
+      <div class="wrap">
+        <p class="kicker">Forma / ACC coordinator toolkit</p>
+        <h1>Read-only CLI and MCP demo</h1>
+        <p class="lede">
+          Try the five P0 tools against fictional UK example projects. Commands and MCP payloads
+          match the local Node toolkit.
+        </p>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <p class="banner">
+        <strong>Static demo data.</strong>
+        Live Autodesk OAuth runs locally via the Node CLI and MCP server. This page never contacts APS.
+      </p>
+      <p class="safety">
+        <strong>Read-only.</strong>
+        SafetyGuard blocks POST, PATCH, PUT, and DELETE. MCP write tools stay disabled while
+        <code>FORMA_ALLOW_WRITES=false</code>.
+      </p>
+
+      <section class="layout" id="demo">
+        <aside class="panel stack" aria-label="Demo controls">
+          <div>
+            <label for="project-switcher">Example project</label>
+            <select id="project-switcher"></select>
+          </div>
+          <div>
+            <p class="legend" id="tool-label">Tool</p>
+            <div class="choice-row" id="tool-switcher" role="group" aria-labelledby="tool-label"></div>
+          </div>
+          <div id="subnav-wrap">
+            <p class="legend" id="view-label">View</p>
+            <div class="subnav" id="subnav" role="group" aria-labelledby="view-label"></div>
+          </div>
+          <div>
+            <label for="search">Search</label>
+            <input id="search" type="search" placeholder="Filter the current view" autocomplete="off" />
+          </div>
+          <div id="filter-templates-wrap" class="hidden">
+            <label class="check">
+              <input id="filter-templates" type="checkbox" />
+              Templates only
+            </label>
+          </div>
+          <div id="filter-flagged-wrap" class="hidden">
+            <label class="check">
+              <input id="filter-flagged" type="checkbox" />
+              Pending or disabled members only
+            </label>
+          </div>
+          <div id="filter-explicit-wrap" class="hidden">
+            <label class="check">
+              <input id="filter-explicit" type="checkbox" />
+              Explicit permission overrides only
+            </label>
+          </div>
+          <div id="filter-overdue-wrap" class="hidden">
+            <label class="check">
+              <input id="filter-overdue" type="checkbox" />
+              Overdue issues only
+            </label>
+          </div>
+          <div>
+            <p class="legend" id="format-label">Output</p>
+            <div class="format-row" id="format-toggle" role="group" aria-labelledby="format-label">
+              <button type="button" data-format="table" aria-pressed="true">Table</button>
+              <button type="button" data-format="json" aria-pressed="false">JSON</button>
+              <button type="button" data-format="csv" aria-pressed="false">CSV</button>
+            </div>
+          </div>
+        </aside>
+
+        <div>
+          <section class="panel" aria-live="polite">
+            <h2>Results</h2>
+            <p class="summary" id="result-summary"></p>
+            <p class="note hidden" id="filter-note"></p>
+            <div id="result-output"></div>
+          </section>
+
+          <div class="command-grid">
+            <section class="command-block">
+              <div class="command-head">
+                <h3>Local CLI</h3>
+                <button class="copy" type="button" id="copy-cli">Copy</button>
+              </div>
+              <pre id="cli-command"></pre>
+            </section>
+            <section class="command-block">
+              <div class="command-head">
+                <h3>MCP tool payload</h3>
+                <button class="copy" type="button" id="copy-mcp">Copy</button>
+              </div>
+              <pre id="mcp-payload"></pre>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="docs">
+        <article class="panel">
+          <h2>Local setup</h2>
+          <p class="note">
+            Sign in with <code>forma login</code>, then run <code>forma doctor</code>. Tokens stay in
+            <code>~/.forma-toolkit/</code>. Default scopes are
+            <code>data:read account:read user-profile:read</code>.
+          </p>
+        </article>
+        <article class="panel">
+          <h2>P0 tools on main</h2>
+          <ul>
+            <li><code>forma doctor</code> / <code>forma whoami</code> — MCP <code>doctor</code>, <code>whoami</code></li>
+            <li><code>forma projects list</code> / <code>templates</code> — MCP <code>list_projects</code>, <code>list_project_templates</code></li>
+            <li><code>forma project users</code> — MCP <code>audit_project_users</code></li>
+            <li><code>forma folders tree</code> / <code>forma permissions audit</code> — MCP <code>list_folder_tree</code>, <code>audit_folder_permissions</code></li>
+            <li><code>forma reviews list</code> / <code>forma issues list</code> — MCP <code>list_reviews</code>, <code>list_issues</code></li>
+          </ul>
+        </article>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Example IDs and emails are invented. Source:
+          <a href="https://github.com/benjaminwsayers/forma-coordinator-toolkit">benjaminwsayers/forma-coordinator-toolkit</a>
+        </p>
+      </div>
+    </footer>
+
+    <script src="js/data.js"></script>
+    <script src="js/format.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

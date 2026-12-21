@@ -5,6 +5,16 @@ export default tseslint.config(
   {
     ignores: ["dist/**", "node_modules/**"],
   },
+  {
+    files: ["docs/**/*.js"],
+    languageOptions: {
+      globals: {
+        window: "readonly",
+        document: "readonly",
+        navigator: "readonly",
+      },
+    },
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
