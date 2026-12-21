@@ -1,4 +1,5 @@
-import { ApsHttpError, ToolkitError } from "./errors.js";
+import { createApsHttpError, ToolkitError } from "./errors.js";
+import { redactSecrets } from "./redact.js";
 import type { SafetyGuard } from "./safety.js";
 
 export type QueryValue = string | number | boolean | undefined;
@@ -62,8 +63,12 @@ export class ApsHttpClient {
     this.baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
   }
 
-  async get<T>(path: string, query?: Record<string, QueryValue>): Promise<T> {
-    return this.request<T>({ method: "GET", path, query });
+  async get<T>(
+    path: string,
+    query?: Record<string, QueryValue>,
+    headers?: Record<string, string>,
+  ): Promise<T> {
+    return this.request<T>({ method: "GET", path, query, headers });
   }
 
   async request<T>(options: RequestOptions): Promise<T> {
@@ -78,12 +83,15 @@ export class ApsHttpClient {
       const headers: Record<string, string> = {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
-        ...options.headers,
       };
 
       if (this.region) {
         headers.Region = this.region;
         headers["x-ads-region"] = this.region;
+      }
+
+      if (options.headers) {
+        Object.assign(headers, options.headers);
       }
 
       let body: string | undefined;
@@ -108,7 +116,7 @@ export class ApsHttpClient {
 
       if (!response.ok) {
         const detail = await safeErrorText(response);
-        throw new ApsHttpError(
+        throw createApsHttpError(
           response.status,
           options.path,
           `APS request failed (${response.status}) for ${method} ${options.path}${detail ? `: ${detail}` : ""}`,
@@ -126,6 +134,7 @@ export class ApsHttpClient {
   async getJsonApiPages<T>(
     path: string,
     query?: Record<string, QueryValue>,
+    headers?: Record<string, string>,
   ): Promise<T[]> {
     const items: T[] = [];
     let nextPath: string | undefined = path;
@@ -138,7 +147,11 @@ export class ApsHttpClient {
         throw new ToolkitError("PAGINATION_LIMIT", "Stopped after 500 pages.");
       }
 
-      const page: JsonApiPage<T> = await this.get<JsonApiPage<T>>(nextPath, nextQuery);
+      const page: JsonApiPage<T> = await this.get<JsonApiPage<T>>(
+        nextPath,
+        nextQuery,
+        headers,
+      );
       if (page.data) {
         items.push(...page.data);
       }
@@ -158,6 +171,7 @@ export class ApsHttpClient {
     path: string,
     query: Record<string, QueryValue> = {},
     pageSize = 50,
+    headers?: Record<string, string>,
   ): Promise<T[]> {
     const items: T[] = [];
     let offset = Number(query.offset ?? 0);
@@ -170,11 +184,15 @@ export class ApsHttpClient {
         throw new ToolkitError("PAGINATION_LIMIT", "Stopped after 500 pages.");
       }
 
-      const page = await this.get<OffsetPage<T>>(path, {
-        ...query,
-        limit,
-        offset,
-      });
+      const page = await this.get<OffsetPage<T>>(
+        path,
+        {
+          ...query,
+          limit,
+          offset,
+        },
+        headers,
+      );
       const results = page.results ?? [];
       items.push(...results);
 
@@ -242,7 +260,7 @@ function readNextHref(
 async function safeErrorText(response: Response): Promise<string> {
   try {
     const text = await response.text();
-    return text.slice(0, 300).replace(/\s+/g, " ").trim();
+    return redactSecrets(text.slice(0, 300).replace(/\s+/g, " ").trim());
   } catch {
     return "";
   }

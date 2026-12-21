@@ -5,13 +5,25 @@
       "id": "review-example-0001",
       "name": "WIP review",
       "status": "OPEN",
-      "sequenceId": 1
+      "sequenceId": 1,
+      "workflowId": "workflow-example-0001",
+      "currentStepId": "step-example-reviewer",
+      "currentStepDueDate": "2026-01-15T00:00:00.000Z",
+      "createdAt": "2026-01-10T09:00:00.000Z",
+      "updatedAt": "2026-01-12T11:30:00.000Z",
+      "finishedAt": null
     },
     {
       "id": "review-example-0002",
       "name": "Closed review",
       "status": "CLOSED",
-      "sequenceId": 2
+      "sequenceId": 2,
+      "workflowId": "workflow-example-0001",
+      "currentStepId": "step-example-approver",
+      "currentStepDueDate": "2025-12-20T00:00:00.000Z",
+      "createdAt": "2025-12-01T09:00:00.000Z",
+      "updatedAt": "2025-12-18T16:00:00.000Z",
+      "finishedAt": "2025-12-18T16:00:00.000Z"
     }
   ]
 }

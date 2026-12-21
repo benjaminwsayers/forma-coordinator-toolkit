@@ -1,0 +1,15 @@
+{
+  "pagination": { "limit": 50, "offset": 1, "totalResults": 2 },
+  "results": [
+    {
+      "id": "review-example-0002",
+      "name": "Closed review",
+      "status": "CLOSED",
+      "sequenceId": 2,
+      "workflowId": "workflow-example-0002",
+      "currentStepId": "step-example-approver",
+      "createdAt": "2025-12-01T09:00:00.000Z",
+      "finishedAt": "2025-12-18T16:00:00.000Z"
+    }
+  ]
+}

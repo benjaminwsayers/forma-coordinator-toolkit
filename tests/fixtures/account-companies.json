@@ -1,0 +1,27 @@
+{
+  "pagination": {
+    "limit": 200,
+    "offset": 0,
+    "totalResults": 3
+  },
+  "results": [
+    {
+      "id": "company-example-0001",
+      "name": "Example Studio",
+      "trade": "Architecture",
+      "status": "active"
+    },
+    {
+      "id": "company-example-0002",
+      "name": "Example Partners",
+      "trade": "Engineering",
+      "status": "active"
+    },
+    {
+      "id": "company-example-0003",
+      "name": "Example Logistics",
+      "trade": "Logistics",
+      "status": "active"
+    }
+  ]
+}

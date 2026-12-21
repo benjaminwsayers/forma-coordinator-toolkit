@@ -1,0 +1,32 @@
+{
+  "jsonapi": { "version": "1.0" },
+  "links": {
+    "self": { "href": "/project/v1/hubs/b.hub-example-0001/projects?page=1" }
+  },
+  "data": [
+    {
+      "type": "projects",
+      "id": "b.project-example-0002",
+      "attributes": {
+        "name": "Harbour Offices",
+        "status": "active",
+        "extension": {
+          "type": "projects:autodesk.bim360:Project",
+          "data": { "projectType": "ACC" }
+        }
+      }
+    },
+    {
+      "type": "projects",
+      "id": "b.project-example-0003",
+      "attributes": {
+        "name": "Example Project",
+        "status": "archived",
+        "extension": {
+          "type": "projects:autodesk.bim360:Project",
+          "data": { "projectType": "ACC" }
+        }
+      }
+    }
+  ]
+}

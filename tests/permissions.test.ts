@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { permissionLevel } from "../src/core/aps/permission-levels.js";
-import { readStoredZip } from "../src/core/export/xlsx.js";
 import { getFolderTree } from "../src/tools/folders.js";
 import {
   auditPermissions,
@@ -220,14 +219,12 @@ describe("folder tree and permissions audit", () => {
 
     const xlsx = permissionAuditXlsx(audit);
     assert.equal(xlsx.subarray(0, 2).toString("utf8"), "PK");
-    const files = readStoredZip(xlsx);
-    const matrixSheet = files.get("xl/worksheets/sheet1.xml") ?? "";
-    const grantsSheet = files.get("xl/worksheets/sheet2.xml") ?? "";
-    assert.match(matrixSheet, /Project Files/);
-    assert.match(matrixSheet, /Jordan Reviewer \(USER\)/);
-    assert.match(grantsSheet, /PUBLISH_MARKUP/);
-    assert.match(grantsSheet, /inherited/);
-    assert.match(grantsSheet, /explicit/);
+    const workbook = xlsx.toString("utf8");
+    assert.match(workbook, /Project Files/);
+    assert.match(workbook, /Jordan Reviewer \(USER\)/);
+    assert.match(workbook, /PUBLISH_MARKUP/);
+    assert.match(workbook, /inherited/);
+    assert.match(workbook, /explicit/);
 
     const outputDir = mkdtempSync(join(tmpdir(), "forma-permissions-"));
     const exported = writePermissionAuditExports(audit, outputDir);

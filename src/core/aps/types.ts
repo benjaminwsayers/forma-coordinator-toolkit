@@ -9,7 +9,25 @@ export interface ProjectSummary {
   id: string;
   name: string;
   status?: string;
+  type?: string;
+  classification?: string;
+  platform?: string;
+  jobNumber?: string;
+  startDate?: string;
+  endDate?: string;
+  createdAt?: string;
+  updatedAt?: string;
   hubId: string;
+}
+
+export interface ProjectListFilters {
+  status?: string;
+  name?: string;
+  classification?: string;
+}
+
+export interface HubListFilters {
+  name?: string;
 }
 
 export interface ProjectUserSummary {
@@ -19,6 +37,7 @@ export interface ProjectUserSummary {
   status?: string;
   companyId?: string | null;
   companyName?: string | null;
+  roleIds?: string[];
   roles: Array<{ id: string; name: string }>;
   accessLevels?: {
     accountAdmin?: boolean;
@@ -26,6 +45,26 @@ export interface ProjectUserSummary {
     executive?: boolean;
   };
   products: Array<{ key: string; access: string }>;
+}
+
+export interface AccProjectDetails {
+  id: string;
+  name?: string;
+  accountId?: string;
+}
+
+export interface CompanySummary {
+  id: string;
+  name: string;
+  trade?: string;
+  status?: string;
+}
+
+export interface UserRoleSummary {
+  id: string;
+  name: string;
+  status?: string;
+  projectIds: string[];
 }
 
 export interface FolderNode {
@@ -101,8 +140,31 @@ export interface ReviewSummary {
   name: string;
   status: string;
   sequenceId?: number;
+  workflowId?: string;
+  workflowName?: string;
+  currentStepId?: string;
+  currentStepName?: string;
+  currentStepDueDate?: string;
   createdAt?: string;
+  updatedAt?: string;
   finishedAt?: string;
+}
+
+export interface ReviewWorkflowStepSummary {
+  id: string;
+  name: string;
+  type?: string;
+}
+
+export interface ReviewWorkflowSummary {
+  id: string;
+  name: string;
+  status: string;
+  description?: string;
+  stepCount: number;
+  steps: ReviewWorkflowStepSummary[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface IssueSummary {
@@ -110,8 +172,20 @@ export interface IssueSummary {
   displayId?: number;
   title: string;
   status: string;
+  issueTypeId?: string;
+  issueSubtypeId?: string;
+  type?: string;
+  subtype?: string;
   assignedTo?: string;
+  assignedToType?: string;
   dueDate?: string;
+  overdue?: boolean;
+}
+
+export interface IssueTypeSummary {
+  id: string;
+  title: string;
+  subtypes: Array<{ id: string; title: string }>;
 }
 
 export interface StatusCounts {
@@ -129,6 +203,20 @@ export interface JsonApiResource {
     status?: string;
     extension?: {
       type?: string;
+      data?: {
+        projectType?: string;
+      };
     };
   };
+}
+
+export interface HubWarning {
+  httpStatus?: string;
+  title?: string;
+  detail?: string;
+}
+
+export interface HubInspection {
+  hubs: HubSummary[];
+  warnings: HubWarning[];
 }

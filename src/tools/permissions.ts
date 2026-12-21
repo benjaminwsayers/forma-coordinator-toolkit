@@ -10,8 +10,7 @@ import type {
   PermissionMatrix,
   PermissionSubject,
 } from "../core/aps/types.js";
-import { toCsv } from "../core/export/csv.js";
-import { buildXlsx } from "../core/export/xlsx.js";
+import { toCsv, toXlsx, type TabularSheet } from "../core/export.js";
 import type { ToolContext } from "./types.js";
 
 export interface PermissionAudit {
@@ -59,53 +58,59 @@ export function permissionAuditJson(audit: PermissionAudit): string {
 
 export function permissionAuditCsv(audit: PermissionAudit): string {
   const table = matrixTable(audit.matrix);
-  return toCsv(table.rows, table.columns);
+  return toCsv({
+    name: "Matrix",
+    columns: table.columns,
+    rows: table.rows,
+  });
 }
 
 export function permissionAuditXlsx(audit: PermissionAudit): Buffer {
-  const table = matrixTable(audit.matrix);
-  const matrixRows = [
-    table.columns,
-    ...table.rows.map((row) => table.columns.map((column) => row[column] ?? "")),
-  ];
-  const grantColumns = [
-    "folderPath",
-    "folderId",
-    "subjectType",
-    "subjectId",
-    "name",
-    "email",
-    "grant",
-    "explicitLevel",
-    "inheritedLevel",
-    "effectiveLevel",
-    "explicitActions",
-    "inheritedActions",
-    "effectiveActions",
-  ];
-  const grantRows = [
-    grantColumns,
-    ...audit.rows.map((row) => [
-      row.folderPath,
-      row.folderId,
-      row.subjectType,
-      row.subjectId,
-      row.name,
-      row.email ?? "",
-      row.grant,
-      row.explicitLevel,
-      row.inheritedLevel,
-      row.effectiveLevel,
-      row.explicitActions.join(" "),
-      row.inheritedActions.join(" "),
-      row.effectiveActions.join(" "),
-    ]),
-  ];
+  return toXlsx(permissionAuditSheets(audit));
+}
 
-  return buildXlsx([
-    { name: "Matrix", rows: matrixRows },
-    { name: "Grants", rows: grantRows },
-  ]);
+export function permissionAuditSheets(audit: PermissionAudit): TabularSheet[] {
+  const table = matrixTable(audit.matrix);
+  return [
+    {
+      name: "Matrix",
+      columns: table.columns,
+      rows: table.rows,
+    },
+    {
+      name: "Grants",
+      columns: [
+        "folderPath",
+        "folderId",
+        "subjectType",
+        "subjectId",
+        "name",
+        "email",
+        "grant",
+        "explicitLevel",
+        "inheritedLevel",
+        "effectiveLevel",
+        "explicitActions",
+        "inheritedActions",
+        "effectiveActions",
+      ],
+      rows: audit.rows.map((row) => ({
+        folderPath: row.folderPath,
+        folderId: row.folderId,
+        subjectType: row.subjectType,
+        subjectId: row.subjectId,
+        name: row.name,
+        email: row.email ?? "",
+        grant: row.grant,
+        explicitLevel: row.explicitLevel,
+        inheritedLevel: row.inheritedLevel,
+        effectiveLevel: row.effectiveLevel,
+        explicitActions: row.explicitActions.join(" "),
+        inheritedActions: row.inheritedActions.join(" "),
+        effectiveActions: row.effectiveActions.join(" "),
+      })),
+    },
+  ];
 }
 
 export function writePermissionAuditExports(

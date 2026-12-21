@@ -1,4 +1,4 @@
-import type { ProjectUserSummary } from "./types.js";
+import type { CompanySummary, ProjectUserSummary } from "./types.js";
 
 export interface SubjectDirectory {
   users: Map<string, { name: string; email?: string }>;
@@ -6,12 +6,21 @@ export interface SubjectDirectory {
   roles: Map<string, string>;
 }
 
-export function buildSubjectDirectory(users: ProjectUserSummary[]): SubjectDirectory {
+export function buildSubjectDirectory(
+  users: ProjectUserSummary[],
+  companies: CompanySummary[] = [],
+): SubjectDirectory {
   const directory: SubjectDirectory = {
     users: new Map(),
     companies: new Map(),
     roles: new Map(),
   };
+
+  for (const company of companies) {
+    if (company.id && company.name) {
+      directory.companies.set(company.id, company.name);
+    }
+  }
 
   for (const user of users) {
     if (user.id) {
@@ -20,7 +29,7 @@ export function buildSubjectDirectory(users: ProjectUserSummary[]): SubjectDirec
         email: user.email || undefined,
       });
     }
-    if (user.companyId && user.companyName) {
+    if (user.companyId && user.companyName && !directory.companies.has(user.companyId)) {
       directory.companies.set(user.companyId, user.companyName);
     }
     for (const role of user.roles) {

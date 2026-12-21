@@ -38,8 +38,9 @@ cp .env.example .env
 Edit `.env` with your APS app credentials, then:
 
 ```bash
-npx forma auth login
-npx forma auth status
+npx forma login
+npx forma whoami
+npx forma doctor
 npx forma hubs list
 ```
 
@@ -49,7 +50,8 @@ npx forma hubs list
 2. Add the callback URL `http://localhost:8787/callback`.
 3. Copy the Client ID and Client Secret into local `.env`.
 4. Ask a hub admin to add the Client ID under Hub Admin → Custom Integrations.
-5. Sign in with `forma auth login`. The CLI opens a browser, listens on localhost, and stores tokens in `~/.forma-toolkit/tokens.json`.
+5. Sign in with `forma login`. The CLI opens a browser, listens on localhost, and stores tokens in `~/.forma-toolkit/tokens.json`.
+6. Run `forma doctor` to check app config, hub custom integration, region header, token type, and admin rights.
 
 Default scopes are read-only:
 
@@ -60,22 +62,37 @@ data:read account:read user-profile:read
 ## CLI examples
 
 ```bash
+forma login
 forma auth login
 forma auth status
 forma whoami
+forma doctor
 forma hubs list
 forma hubs list --json
+forma hubs list --name Example --format csv --output hubs.csv
 forma projects list --hub b.hub-example-0001
+forma projects list --hub b.hub-example-0001 --status active --name Harbour --format csv
+forma projects templates --hub b.hub-example-0001 --json
+forma projects resolve --hub b.hub-example-0001 --project "Harbour Offices"
 forma project users --project b.project-example-0001
+forma project users --hub b.hub-example-0001 --project "Harbour Offices"
+forma project users --project b.project-example-0001 --format csv
+forma project users --project b.project-example-0001 --format xlsx --out project-users.xlsx
 forma folders tree --hub b.hub-example-0001 --project b.project-example-0001
 forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001
 forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001 --out ./permission-audit
 forma reviews list --project b.project-example-0001
-forma issues list --project b.project-example-0001
+forma reviews workflows --project b.project-example-0001
+forma issues list --project b.project-example-0001 --open --overdue
+forma issues list --project b.project-example-0001 --format csv --output issues.csv
 forma auth logout
 ```
 
-Project IDs may be supplied with or without the Data Management `b.` prefix. Admin, permissions, and issues calls strip the prefix automatically.
+Project IDs may be supplied with or without the Data Management `b.` prefix. Admin, permissions, and issues calls strip the prefix automatically. Project-scoped commands also accept a project name; if the name matches more than one project, the command stops with an ambiguity error.
+
+`forma projects list` merges Data Management (`project/v1`) and ACC Admin (`construction/admin/v1`) results so listings include status, type, and dates. Use `forma projects templates` to list `classification=template` projects. Output formats are `table`, `json`, and `csv`, either on stdout or written to a local file with `--output`.
+
+`forma project users` is a read-only audit. It lists members with company, roles, and project admin flag, marks pending users as `PENDING` and disabled or deleted users as `INACTIVE`, and can write `table`, `json`, `csv`, or `xlsx`. Admin GET traffic is throttled below the 600 requests/minute Hub Admin read limit.
 
 ## MCP server
 
@@ -104,13 +121,18 @@ The MCP process reads `.env` from the current working directory and uses the sam
 Read-only MCP tools:
 
 - `whoami`
+- `doctor`
 - `auth_status`
 - `list_hubs`
 - `list_projects`
+- `list_project_templates`
+- `resolve_project`
 - `list_project_users`
+- `audit_project_users`
 - `list_folder_tree`
 - `audit_folder_permissions`
 - `list_reviews`
+- `list_review_workflows`
 - `list_issues`
 
 ## Postman API Reference
@@ -136,6 +158,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and commit workflow.
 ## Scope
 
 This toolkit covers Autodesk ACC / Forma wrappers, connectors, and coordinator automation. It does not include naming-standard checks or information-requirement tooling.
+
+SSA credentials are optional. Configure `APS_SSA_ID`, `APS_SSA_KEY_ID`, and `APS_SSA_PRIVATE_KEY_PATH` only when preparing scheduled batch jobs. Interactive coordinator work uses 3-legged login.
 
 ## License
 

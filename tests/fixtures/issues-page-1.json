@@ -1,0 +1,21 @@
+{
+  "pagination": {
+    "limit": 100,
+    "offset": 0,
+    "totalResults": 2,
+    "nextUrl": "https://developer.api.autodesk.com/construction/issues/v1/projects/project-example-0001/issues?limit=100&offset=1"
+  },
+  "results": [
+    {
+      "id": "issue-example-0001",
+      "displayId": 12,
+      "title": "Example clash follow-up",
+      "status": "open",
+      "issueTypeId": "issue-type-example-0001",
+      "issueSubtypeId": "issue-subtype-example-0001",
+      "assignedTo": "user-example-0001",
+      "assignedToType": "user",
+      "dueDate": "2026-01-10"
+    }
+  ]
+}
