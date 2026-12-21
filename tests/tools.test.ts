@@ -80,6 +80,8 @@ describe("read-only tool handlers", () => {
     });
     assert.ok(audit.permissionCount >= 1);
     assert.equal(audit.rows[0]?.subjectType, "ROLE");
+    assert.equal(audit.rows[0]?.name, "Coordinator");
+    assert.ok(audit.matrix.subjects.length >= 1);
   });
 
   it("lists reviews and issues with summary counts", async () => {

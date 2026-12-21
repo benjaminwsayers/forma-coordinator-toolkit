@@ -170,7 +170,8 @@ function createServer(): McpServer {
   server.registerTool(
     "audit_folder_permissions",
     {
-      description: "Read-only Docs folder permission audit for a project.",
+      description:
+        "Read-only Docs folder tree and permission matrix, including inherited vs explicit grants and resolved USER, COMPANY, and ROLE names.",
       inputSchema: z.object({
         hubId: z.string(),
         projectId: z.string(),

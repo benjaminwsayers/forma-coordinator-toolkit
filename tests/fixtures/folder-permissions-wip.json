@@ -1,0 +1,37 @@
+[
+  {
+    "subjectId": "role-example-0001",
+    "subjectType": "ROLE",
+    "name": "Coordinator",
+    "actions": [],
+    "inheritActions": ["VIEW", "DOWNLOAD", "COLLABORATE", "PUBLISH_MARKUP"]
+  },
+  {
+    "subjectId": "company-example-0001",
+    "subjectType": "COMPANY",
+    "actions": [],
+    "inheritActions": ["VIEW", "DOWNLOAD", "COLLABORATE"]
+  },
+  {
+    "subjectId": "user-example-0001",
+    "subjectType": "USER",
+    "name": "Alex Coordinator",
+    "email": "alex.coordinator@example.com",
+    "actions": [],
+    "inheritActions": [
+      "PUBLISH",
+      "VIEW",
+      "DOWNLOAD",
+      "COLLABORATE",
+      "PUBLISH_MARKUP",
+      "EDIT",
+      "CONTROL"
+    ]
+  },
+  {
+    "subjectId": "user-example-0002",
+    "subjectType": "USER",
+    "actions": ["VIEW", "COLLABORATE"],
+    "inheritActions": ["VIEW", "DOWNLOAD", "COLLABORATE"]
+  }
+]

@@ -1,3 +1,6 @@
+import { formatMatrixCell } from "../core/aps/permissions.js";
+import type { PermissionMatrixCell } from "../core/aps/types.js";
+
 export function printJson(value: unknown): void {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 }
@@ -41,4 +44,63 @@ export function printFolderTree(
       indent + 1,
     );
   }
+}
+
+export function printPermissionAuditSummary(audit: {
+  folderCount: number;
+  permissionCount: number;
+  explicitCount: number;
+  inheritedCount: number;
+  tree: Array<{ name: string; path: string; children: unknown[] }>;
+  rows: Array<{
+    folderPath: string;
+    name: string;
+    subjectType: string;
+    grant: string;
+    explicitLevel: string;
+    inheritedLevel: string;
+    effectiveLevel: string;
+  }>;
+  matrix: {
+    subjects: Array<{ name: string; type: string; key: string }>;
+    rows: Array<{
+      folderPath: string;
+      cells: Record<string, PermissionMatrixCell | null>;
+    }>;
+  };
+}): void {
+  process.stdout.write("Folder tree\n");
+  printFolderTree(audit.tree);
+  process.stdout.write(
+    `\nFolders: ${audit.folderCount}; permission rows: ${audit.permissionCount}; explicit: ${audit.explicitCount}; inherited: ${audit.inheritedCount}\n\n`,
+  );
+  printTable(
+    audit.rows.map((row) => ({
+      folder: row.folderPath,
+      subject: row.name,
+      type: row.subjectType,
+      grant: row.grant,
+      explicit: row.explicitLevel,
+      inherited: row.inheritedLevel,
+      effective: row.effectiveLevel,
+    })),
+    ["folder", "subject", "type", "grant", "explicit", "inherited", "effective"],
+  );
+
+  process.stdout.write("\nFolder x subject matrix\n");
+  const columns = [
+    "folder",
+    ...audit.matrix.subjects.map((subject) => `${subject.name} (${subject.type})`),
+  ];
+  printTable(
+    audit.matrix.rows.map((row) => {
+      const record: Record<string, string> = { folder: row.folderPath };
+      for (const subject of audit.matrix.subjects) {
+        const cell = row.cells[subject.key];
+        record[`${subject.name} (${subject.type})`] = formatMatrixCell(cell ?? null);
+      }
+      return record;
+    }),
+    columns,
+  );
 }

@@ -1,0 +1,39 @@
+{
+  "pagination": {
+    "limit": 200,
+    "offset": 0,
+    "totalResults": 2
+  },
+  "results": [
+    {
+      "id": "user-example-0001",
+      "name": "Alex Coordinator",
+      "email": "alex.coordinator@example.com",
+      "status": "active",
+      "companyId": "company-example-0001",
+      "companyName": "Example Studio",
+      "roles": [{ "id": "role-example-0001", "name": "Coordinator" }],
+      "accessLevels": {
+        "accountAdmin": false,
+        "projectAdmin": true,
+        "executive": false
+      },
+      "products": [{ "key": "docs", "access": "administrator" }]
+    },
+    {
+      "id": "user-example-0002",
+      "name": "Jordan Reviewer",
+      "email": "jordan.reviewer@example.com",
+      "status": "active",
+      "companyId": "company-example-0002",
+      "companyName": "Example Review",
+      "roles": [{ "id": "role-example-0002", "name": "Reviewer" }],
+      "accessLevels": {
+        "accountAdmin": false,
+        "projectAdmin": false,
+        "executive": false
+      },
+      "products": [{ "key": "docs", "access": "member" }]
+    }
+  ]
+}
