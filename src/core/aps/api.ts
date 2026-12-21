@@ -1,16 +1,21 @@
 import { APS_USERINFO_URL } from "../config.js";
-import type { ApsHttpClient } from "../http.js";
+import { ApsHttpError } from "../errors.js";
+import type { ApsHttpClient, QueryValue } from "../http.js";
 import {
   encodePathSegment,
   toAccProjectId,
+  toAccountId,
+  toDataManagementHubId,
   toDataManagementProjectId,
 } from "../ids.js";
 import type {
   FolderNode,
   FolderPermissionRow,
+  HubListFilters,
   HubSummary,
   IssueSummary,
   JsonApiResource,
+  ProjectListFilters,
   ProjectSummary,
   ProjectUserSummary,
   ReviewSummary,
@@ -24,26 +29,140 @@ export class FormaApi {
     return this.http.get<Record<string, unknown>>(APS_USERINFO_URL);
   }
 
-  async listHubs(): Promise<HubSummary[]> {
+  async listHubs(filters: HubListFilters = {}): Promise<HubSummary[]> {
     const hubs = await this.http.getJsonApiPages<JsonApiResource>("/project/v1/hubs");
-    return hubs.map((hub) => ({
-      id: hub.id,
-      name: hub.attributes?.name ?? hub.id,
-      region: hub.attributes?.region,
-      type: hub.attributes?.extension?.type,
+    return hubs
+      .map((hub) => ({
+        id: hub.id,
+        name: hub.attributes?.name ?? hub.id,
+        region: hub.attributes?.region,
+        type: hub.attributes?.extension?.type,
+      }))
+      .filter((hub) => matchesName(hub.name, filters.name));
+  }
+
+  async listProjects(
+    hubId: string,
+    filters: ProjectListFilters = {},
+  ): Promise<ProjectSummary[]> {
+    const normalizedHubId = toDataManagementHubId(hubId);
+    const headers = await this.regionHeadersForHub(normalizedHubId);
+    const dataManagementProjects = await this.listDataManagementProjects(
+      normalizedHubId,
+      headers,
+    );
+
+    let adminProjects: ProjectSummary[] = [];
+    try {
+      adminProjects = await this.listAdminProjects(
+        normalizedHubId,
+        {
+          ...filters,
+          classification: filters.classification ?? "production,sample",
+        },
+        headers,
+      );
+    } catch (error) {
+      if (!isAdminListUnavailable(error)) {
+        throw error;
+      }
+    }
+
+    const merged = mergeProjectLists(
+      normalizedHubId,
+      dataManagementProjects,
+      adminProjects,
+    ).filter((project) => project.classification !== "template");
+
+    return applyProjectFilters(merged, filters);
+  }
+
+  async listProjectTemplates(
+    hubId: string,
+    filters: ProjectListFilters = {},
+  ): Promise<ProjectSummary[]> {
+    const normalizedHubId = toDataManagementHubId(hubId);
+    const headers = await this.regionHeadersForHub(normalizedHubId);
+    const templates = await this.listAdminProjects(
+      normalizedHubId,
+      {
+        ...filters,
+        classification: "template",
+      },
+      headers,
+    );
+    return applyProjectFilters(templates, { ...filters, classification: "template" });
+  }
+
+  async listProjectsForResolve(hubId: string): Promise<ProjectSummary[]> {
+    const [projects, templates] = await Promise.all([
+      this.listProjects(hubId),
+      this.listProjectTemplates(hubId).catch((error: unknown) => {
+        if (isAdminListUnavailable(error)) {
+          return [] as ProjectSummary[];
+        }
+        throw error;
+      }),
+    ]);
+    return [...projects, ...templates];
+  }
+
+  private async listDataManagementProjects(
+    hubId: string,
+    headers?: Record<string, string>,
+  ): Promise<ProjectSummary[]> {
+    const projects = await this.http.getJsonApiPages<JsonApiResource>(
+      `/project/v1/hubs/${encodePathSegment(hubId)}/projects`,
+      { "page[limit]": 200 },
+      headers,
+    );
+    return projects.map((project) => ({
+      id: toDataManagementProjectId(project.id),
+      name: project.attributes?.name ?? project.id,
+      status: project.attributes?.status,
+      type: project.attributes?.extension?.data?.projectType
+        ?? project.attributes?.extension?.type,
+      hubId,
     }));
   }
 
-  async listProjects(hubId: string): Promise<ProjectSummary[]> {
-    const projects = await this.http.getJsonApiPages<JsonApiResource>(
-      `/project/v1/hubs/${encodePathSegment(hubId)}/projects`,
+  private async listAdminProjects(
+    hubId: string,
+    filters: ProjectListFilters,
+    headers?: Record<string, string>,
+  ): Promise<ProjectSummary[]> {
+    const accountId = toAccountId(hubId);
+    const query: Record<string, QueryValue> = {
+      limit: 200,
+      sort: "name",
+    };
+    if (filters.classification) {
+      query["filter[classification]"] = filters.classification;
+    }
+    if (filters.status) {
+      query["filter[status]"] = filters.status;
+    }
+    if (filters.name) {
+      query["filter[name]"] = filters.name;
+      query.filterTextMatch = "contains";
+    }
+
+    const projects = await this.http.getOffsetPages<Record<string, unknown>>(
+      `/construction/admin/v1/accounts/${encodePathSegment(accountId)}/projects`,
+      query,
+      200,
+      headers,
     );
-    return projects.map((project) => ({
-      id: project.id,
-      name: project.attributes?.name ?? project.id,
-      status: project.attributes?.status,
-      hubId,
-    }));
+
+    return projects.map((project) => mapAdminProject(project, hubId));
+  }
+
+  private async regionHeadersForHub(
+    hubId: string,
+  ): Promise<Record<string, string> | undefined> {
+    const hubs = await this.http.getJsonApiPages<JsonApiResource>("/project/v1/hubs");
+    const hub = hubs.find((item) => item.id === hubId || item.id === toAccountId(hubId));
+    return regionHeaders(hub?.attributes?.region);
   }
 
   async listProjectUsers(projectId: string): Promise<ProjectUserSummary[]> {
@@ -299,4 +418,133 @@ function stringArray(value: unknown): string[] {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function regionHeaders(region: string | undefined): Record<string, string> | undefined {
+  if (!region) {
+    return undefined;
+  }
+  return {
+    Region: region,
+    "x-ads-region": region,
+  };
+}
+
+function isAdminListUnavailable(error: unknown): boolean {
+  return error instanceof ApsHttpError && (error.status === 403 || error.status === 404);
+}
+
+function mapAdminProject(project: Record<string, unknown>, hubId: string): ProjectSummary {
+  const rawId = String(project.id ?? "");
+  return {
+    id: toDataManagementProjectId(rawId),
+    name: String(project.name ?? rawId),
+    status: optionalString(project.status),
+    type: optionalString(project.type),
+    classification: optionalString(project.classification),
+    platform: optionalString(project.platform),
+    jobNumber: optionalNullableString(project.jobNumber) ?? undefined,
+    startDate: optionalNullableString(project.startDate) ?? undefined,
+    endDate: optionalNullableString(project.endDate) ?? undefined,
+    createdAt: optionalString(project.createdAt),
+    updatedAt: optionalString(project.updatedAt),
+    hubId,
+  };
+}
+
+function mergeProjectLists(
+  hubId: string,
+  dataManagementProjects: ProjectSummary[],
+  adminProjects: ProjectSummary[],
+): ProjectSummary[] {
+  const merged = new Map<string, ProjectSummary>();
+
+  for (const project of dataManagementProjects) {
+    merged.set(project.id, { ...project, hubId });
+  }
+
+  for (const project of adminProjects) {
+    const existing = merged.get(project.id);
+    merged.set(project.id, existing ? { ...existing, ...compactProject(project) } : project);
+  }
+
+  return [...merged.values()].sort((left, right) => left.name.localeCompare(right.name));
+}
+
+function compactProject(project: ProjectSummary): Partial<ProjectSummary> {
+  const compacted: Partial<ProjectSummary> = { id: project.id, hubId: project.hubId };
+  if (project.name) {
+    compacted.name = project.name;
+  }
+  if (project.status) {
+    compacted.status = project.status;
+  }
+  if (project.type) {
+    compacted.type = project.type;
+  }
+  if (project.classification) {
+    compacted.classification = project.classification;
+  }
+  if (project.platform) {
+    compacted.platform = project.platform;
+  }
+  if (project.jobNumber) {
+    compacted.jobNumber = project.jobNumber;
+  }
+  if (project.startDate) {
+    compacted.startDate = project.startDate;
+  }
+  if (project.endDate) {
+    compacted.endDate = project.endDate;
+  }
+  if (project.createdAt) {
+    compacted.createdAt = project.createdAt;
+  }
+  if (project.updatedAt) {
+    compacted.updatedAt = project.updatedAt;
+  }
+  return compacted;
+}
+
+function applyProjectFilters(
+  projects: ProjectSummary[],
+  filters: ProjectListFilters,
+): ProjectSummary[] {
+  const statuses = splitFilter(filters.status);
+  return projects.filter((project) => {
+    if (!matchesName(project.name, filters.name)) {
+      return false;
+    }
+    if (statuses.length > 0) {
+      const status = (project.status ?? "").toLowerCase();
+      if (!statuses.includes(status)) {
+        return false;
+      }
+    }
+    if (filters.classification) {
+      const allowed = splitFilter(filters.classification);
+      const classification = (project.classification ?? "").toLowerCase();
+      if (classification && !allowed.includes(classification)) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+function matchesName(value: string, filter: string | undefined): boolean {
+  if (!filter) {
+    return true;
+  }
+  return value.toLowerCase().includes(filter.trim().toLowerCase());
+}
+
+function splitFilter(value: string | undefined): string[] {
+  if (!value) {
+    return [];
+  }
+  return value
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
 }

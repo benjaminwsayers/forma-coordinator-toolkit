@@ -1,0 +1,23 @@
+{
+  "pagination": {
+    "limit": 200,
+    "offset": 0,
+    "totalResults": 1
+  },
+  "results": [
+    {
+      "id": "template-example-0001",
+      "accountId": "hub-example-0001",
+      "name": "Standard Delivery Template",
+      "status": "active",
+      "type": "Template Project",
+      "classification": "template",
+      "platform": "acc",
+      "jobNumber": null,
+      "startDate": null,
+      "endDate": null,
+      "createdAt": "2023-11-29T07:40:52.109Z",
+      "updatedAt": "2023-11-29T07:40:56.661Z"
+    }
+  ]
+}

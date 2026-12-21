@@ -65,8 +65,13 @@ forma auth status
 forma whoami
 forma hubs list
 forma hubs list --json
+forma hubs list --name Example --format csv --output hubs.csv
 forma projects list --hub b.hub-example-0001
+forma projects list --hub b.hub-example-0001 --status active --name Harbour --format csv
+forma projects templates --hub b.hub-example-0001 --json
+forma projects resolve --hub b.hub-example-0001 --project "Harbour Offices"
 forma project users --project b.project-example-0001
+forma project users --hub b.hub-example-0001 --project "Harbour Offices"
 forma folders tree --hub b.hub-example-0001 --project b.project-example-0001
 forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001
 forma reviews list --project b.project-example-0001
@@ -74,7 +79,9 @@ forma issues list --project b.project-example-0001
 forma auth logout
 ```
 
-Project IDs may be supplied with or without the Data Management `b.` prefix. Admin, permissions, and issues calls strip the prefix automatically.
+Project IDs may be supplied with or without the Data Management `b.` prefix. Admin, permissions, and issues calls strip the prefix automatically. Project-scoped commands also accept a project name; if the name matches more than one project, the command stops with an ambiguity error.
+
+`forma projects list` merges Data Management (`project/v1`) and ACC Admin (`construction/admin/v1`) results so listings include status, type, and dates. Use `forma projects templates` to list `classification=template` projects. Output formats are `table`, `json`, and `csv`, either on stdout or written to a local file with `--output`.
 
 ## MCP server
 
@@ -104,6 +111,8 @@ Read-only MCP tools:
 - `auth_status`
 - `list_hubs`
 - `list_projects`
+- `list_project_templates`
+- `resolve_project`
 - `list_project_users`
 - `list_folder_tree`
 - `audit_folder_permissions`

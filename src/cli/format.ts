@@ -1,14 +1,25 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+export type OutputFormat = "table" | "json" | "csv";
+
+export type TableRow = Record<string, string | number | boolean | undefined>;
+
 export function printJson(value: unknown): void {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 }
 
-export function printTable(
-  rows: Array<Record<string, string | number | boolean | undefined>>,
-  columns: string[],
-): void {
+export function formatJson(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+export function printTable(rows: TableRow[], columns: string[]): void {
+  process.stdout.write(formatTable(rows, columns));
+}
+
+export function formatTable(rows: TableRow[], columns: string[]): string {
   if (rows.length === 0) {
-    process.stdout.write("(no rows)\n");
-    return;
+    return "(no rows)\n";
   }
 
   const widths = columns.map((column) =>
@@ -21,13 +32,71 @@ export function printTable(
   const render = (values: string[]) =>
     values.map((value, index) => value.padEnd(widths[index] ?? value.length)).join("  ");
 
-  process.stdout.write(`${render(columns)}\n`);
-  process.stdout.write(`${render(widths.map((width) => "-".repeat(width)))}\n`);
-  for (const row of rows) {
-    process.stdout.write(
-      `${render(columns.map((column) => String(row[column] ?? "")))}\n`,
-    );
+  const lines = [
+    render(columns),
+    render(widths.map((width) => "-".repeat(width))),
+    ...rows.map((row) => render(columns.map((column) => String(row[column] ?? "")))),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatCsv(rows: TableRow[], columns: string[]): string {
+  const header = columns.map(csvEscape).join(",");
+  const body = rows.map((row) =>
+    columns.map((column) => csvEscape(String(row[column] ?? ""))).join(","),
+  );
+  return `${[header, ...body].join("\n")}\n`;
+}
+
+export function resolveOutputFormat(options: {
+  format?: string;
+  json?: boolean;
+}): OutputFormat {
+  if (options.format) {
+    const format = options.format.trim().toLowerCase();
+    if (format === "table" || format === "json" || format === "csv") {
+      return format;
+    }
+    throw new Error(`Unsupported format "${options.format}". Use table, json, or csv.`);
   }
+  if (options.json) {
+    return "json";
+  }
+  return "table";
+}
+
+export function emitFormattedOutput(input: {
+  format: OutputFormat;
+  jsonValue: unknown;
+  rows: TableRow[];
+  columns: string[];
+  outputPath?: string;
+}): void {
+  let text: string;
+  switch (input.format) {
+    case "json":
+      text = formatJson(input.jsonValue);
+      break;
+    case "csv":
+      text = formatCsv(input.rows, input.columns);
+      break;
+    case "table":
+      text = formatTable(input.rows, input.columns);
+      break;
+    default: {
+      const exhaustive: never = input.format;
+      throw new Error(`Unsupported format: ${String(exhaustive)}`);
+    }
+  }
+
+  if (input.outputPath) {
+    mkdirSync(dirname(input.outputPath), { recursive: true });
+    writeFileSync(input.outputPath, text, "utf8");
+    process.stderr.write(`Wrote ${input.outputPath}\n`);
+    return;
+  }
+
+  process.stdout.write(text);
 }
 
 export function printFolderTree(
@@ -41,4 +110,11 @@ export function printFolderTree(
       indent + 1,
     );
   }
+}
+
+function csvEscape(value: string): string {
+  if (/[",\n\r]/.test(value)) {
+    return `"${value.replaceAll('"', '""')}"`;
+  }
+  return value;
 }
