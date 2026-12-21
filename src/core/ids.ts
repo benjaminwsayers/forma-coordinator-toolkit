@@ -5,8 +5,12 @@ export function toAccProjectId(projectId: string): string {
   return projectId.startsWith("b.") ? projectId.slice(2) : projectId;
 }
 
+export function toAccAccountId(accountId: string): string {
+  return accountId.startsWith("b.") ? accountId.slice(2) : accountId;
+}
+
 export function toAccountId(hubId: string): string {
-  return toAccProjectId(hubId);
+  return toAccAccountId(hubId);
 }
 
 export function toDataManagementHubId(hubId: string): string {

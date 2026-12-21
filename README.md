@@ -76,6 +76,8 @@ forma projects templates --hub b.hub-example-0001 --json
 forma projects resolve --hub b.hub-example-0001 --project "Harbour Offices"
 forma project users --project b.project-example-0001
 forma project users --hub b.hub-example-0001 --project "Harbour Offices"
+forma project users --project b.project-example-0001 --format csv
+forma project users --project b.project-example-0001 --format xlsx --out project-users.xlsx
 forma folders tree --hub b.hub-example-0001 --project b.project-example-0001
 forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001
 forma reviews list --project b.project-example-0001
@@ -88,6 +90,8 @@ forma auth logout
 Project IDs may be supplied with or without the Data Management `b.` prefix. Admin, permissions, and issues calls strip the prefix automatically. Project-scoped commands also accept a project name; if the name matches more than one project, the command stops with an ambiguity error.
 
 `forma projects list` merges Data Management (`project/v1`) and ACC Admin (`construction/admin/v1`) results so listings include status, type, and dates. Use `forma projects templates` to list `classification=template` projects. Output formats are `table`, `json`, and `csv`, either on stdout or written to a local file with `--output`.
+
+`forma project users` is a read-only audit. It lists members with company, roles, and project admin flag, marks pending users as `PENDING` and disabled or deleted users as `INACTIVE`, and can write `table`, `json`, `csv`, or `xlsx`. Admin GET traffic is throttled below the 600 requests/minute Hub Admin read limit.
 
 ## MCP server
 
@@ -121,6 +125,7 @@ Read-only MCP tools:
 - `list_project_templates`
 - `resolve_project`
 - `list_project_users`
+- `audit_project_users`
 - `list_folder_tree`
 - `audit_folder_permissions`
 - `list_reviews`

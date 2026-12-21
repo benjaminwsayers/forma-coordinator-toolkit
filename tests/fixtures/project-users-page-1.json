@@ -1,0 +1,42 @@
+{
+  "pagination": {
+    "limit": 2,
+    "offset": 0,
+    "totalResults": 4,
+    "nextUrl": "https://example.test/users?offset=2"
+  },
+  "results": [
+    {
+      "id": "user-example-0001",
+      "name": "Alex Coordinator",
+      "email": "alex.coordinator@example.com",
+      "status": "active",
+      "companyId": "company-example-0001",
+      "companyName": "Example Studio",
+      "roleIds": ["role-example-0001"],
+      "roles": [{ "id": "role-example-0001", "name": "Coordinator" }],
+      "accessLevels": {
+        "accountAdmin": false,
+        "projectAdmin": true,
+        "executive": false
+      },
+      "products": [{ "key": "docs", "access": "administrator" }]
+    },
+    {
+      "id": "user-example-0002",
+      "name": "Blair Pending",
+      "email": "blair.pending@example.com",
+      "status": "pending",
+      "companyId": "company-example-0002",
+      "companyName": null,
+      "roleIds": ["role-example-0002"],
+      "roles": [],
+      "accessLevels": {
+        "accountAdmin": false,
+        "projectAdmin": false,
+        "executive": false
+      },
+      "products": [{ "key": "docs", "access": "member" }]
+    }
+  ]
+}

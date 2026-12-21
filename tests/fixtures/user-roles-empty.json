@@ -1,0 +1,8 @@
+{
+  "pagination": {
+    "limit": 200,
+    "offset": 0,
+    "totalResults": 0
+  },
+  "results": []
+}

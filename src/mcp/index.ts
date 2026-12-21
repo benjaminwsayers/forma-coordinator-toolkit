@@ -217,7 +217,7 @@ function createServer(): McpServer {
     "list_project_users",
     {
       description:
-        "Read-only export of project members, roles, companies, and product access.",
+        "Read-only audit of project members, roles, companies, status flags, and access.",
       inputSchema: z.object({
         projectId: z.string().describe("Project name or ID, with or without the b. prefix"),
         hubId: z.string().optional().describe("Optional hub ID used when resolving a project name"),
@@ -228,7 +228,29 @@ function createServer(): McpServer {
         const session = createSession({ allowWrites: false });
         const context = { api: session.api, config: session.config };
         const resolvedId = await resolveProjectId(context, projectId, hubId);
-        return textResult(await exportProjectUsers(context, resolvedId));
+        return textResult(await exportProjectUsers(context, resolvedId, { hubId }));
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "audit_project_users",
+    {
+      description:
+        "Read-only project users and roles audit with company names, pending/inactive flags, and project admin status.",
+      inputSchema: z.object({
+        projectId: z.string().describe("Project name or ID, with or without the b. prefix"),
+        hubId: z.string().optional().describe("Optional hub ID used when resolving a project name"),
+      }),
+    },
+    async ({ projectId, hubId }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        const context = { api: session.api, config: session.config };
+        const resolvedId = await resolveProjectId(context, projectId, hubId);
+        return textResult(await exportProjectUsers(context, resolvedId, { hubId }));
       } catch (error) {
         return errorResult(error);
       }

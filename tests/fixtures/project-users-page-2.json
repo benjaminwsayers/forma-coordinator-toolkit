@@ -1,0 +1,41 @@
+{
+  "pagination": {
+    "limit": 2,
+    "offset": 2,
+    "totalResults": 4
+  },
+  "results": [
+    {
+      "id": "user-example-0003",
+      "name": "Casey Disabled",
+      "email": "casey.disabled@example.com",
+      "status": "disabled",
+      "companyId": "company-example-0001",
+      "companyName": "Example Studio",
+      "roleIds": ["role-example-0003"],
+      "roles": [{ "id": "role-example-0003", "name": "Viewer" }],
+      "accessLevels": {
+        "accountAdmin": false,
+        "projectAdmin": false,
+        "executive": false
+      },
+      "products": [{ "key": "docs", "access": "member" }]
+    },
+    {
+      "id": "user-example-0004",
+      "name": "Drew Deleted",
+      "email": "drew.deleted@example.com",
+      "status": "deleted",
+      "companyId": "company-example-0002",
+      "companyName": null,
+      "roleIds": [],
+      "roles": [],
+      "accessLevels": {
+        "accountAdmin": false,
+        "projectAdmin": false,
+        "executive": false
+      },
+      "products": []
+    }
+  ]
+}

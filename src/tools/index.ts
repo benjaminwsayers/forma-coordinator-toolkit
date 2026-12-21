@@ -7,7 +7,8 @@ export {
   resolveProject,
   resolveProjectId,
 } from "./projects.js";
-export { exportProjectUsers } from "./users.js";
+export { exportProjectUsers, usersAuditSheets } from "./users.js";
+export type { ProjectUsersAudit, AuditedProjectUser } from "./users.js";
 export { getFolderTree } from "./folders.js";
 export { auditPermissions } from "./permissions.js";
 export { listReviews, listReviewWorkflows } from "./reviews.js";
