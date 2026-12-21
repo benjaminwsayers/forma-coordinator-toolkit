@@ -23,7 +23,7 @@ Live project data safety comes first.
 - An APS app with a callback URL of `http://localhost:8787/callback`
 - The APS Client ID added as a custom integration on the Forma / ACC hub
 
-No Docker, cloud hosting, or web UI is required.
+The CLI and MCP server do not require Docker, cloud hosting, or a web UI. A static demo site is published separately on GitHub Pages.
 
 ## Quick start
 
@@ -134,6 +134,22 @@ Read-only MCP tools:
 - `list_reviews`
 - `list_review_workflows`
 - `list_issues`
+
+## Interactive demo
+
+A static GitHub Pages demo of the five P0 tools is published at:
+
+https://benjaminwsayers.github.io/forma-coordinator-toolkit/
+
+The site uses fictional example project data only: Northgate Rail Hub, Thames Civic Quarter, and an ISO 19650 UK template. Live Autodesk OAuth still runs locally through the Node CLI and MCP server. The demo stays read-only and documents `FORMA_ALLOW_WRITES=false`.
+
+To publish the site the first time:
+
+1. Open this repository on GitHub.
+2. Go to **Settings → Pages**.
+3. Set **Source** to **GitHub Actions**.
+
+The [`pages` workflow](.github/workflows/pages.yml) deploys [`docs/`](docs/) on pushes to `main` that change the site or the workflow, and it can also be run manually with `workflow_dispatch`.
 
 ## Postman API Reference
 
