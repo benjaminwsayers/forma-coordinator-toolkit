@@ -9,7 +9,25 @@ export interface ProjectSummary {
   id: string;
   name: string;
   status?: string;
+  type?: string;
+  classification?: string;
+  platform?: string;
+  jobNumber?: string;
+  startDate?: string;
+  endDate?: string;
+  createdAt?: string;
+  updatedAt?: string;
   hubId: string;
+}
+
+export interface ProjectListFilters {
+  status?: string;
+  name?: string;
+  classification?: string;
+}
+
+export interface HubListFilters {
+  name?: string;
 }
 
 export interface ProjectUserSummary {
@@ -114,6 +132,9 @@ export interface JsonApiResource {
     status?: string;
     extension?: {
       type?: string;
+      data?: {
+        projectType?: string;
+      };
     };
   };
 }

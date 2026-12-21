@@ -1,17 +1,17 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 export type OutputFormat = "table" | "json" | "csv";
 
 export type TableCell = string | number | boolean | undefined;
 
+export type TableRow = Record<string, TableCell>;
+
 export function printJson(value: unknown): void {
   process.stdout.write(formatJson(value));
 }
 
-export function printTable(
-  rows: Array<Record<string, TableCell>>,
-  columns: string[],
-): void {
+export function printTable(rows: TableRow[], columns: string[]): void {
   process.stdout.write(formatTable(rows, columns));
 }
 
@@ -19,10 +19,7 @@ export function formatJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-export function formatTable(
-  rows: Array<Record<string, TableCell>>,
-  columns: string[],
-): string {
+export function formatTable(rows: TableRow[], columns: string[]): string {
   if (rows.length === 0) {
     return "(no rows)\n";
   }
@@ -45,10 +42,7 @@ export function formatTable(
   return `${lines.join("\n")}\n`;
 }
 
-export function formatCsv(
-  rows: Array<Record<string, TableCell>>,
-  columns: string[],
-): string {
+export function formatCsv(rows: TableRow[], columns: string[]): string {
   const lines = [
     columns.map(csvEscape).join(","),
     ...rows.map((row) => columns.map((column) => csvEscape(String(row[column] ?? ""))).join(",")),
@@ -72,9 +66,43 @@ export function resolveOutputFormat(options: {
 
 export function writeFormattedOutput(text: string, outputPath?: string): void {
   if (outputPath) {
+    mkdirSync(dirname(outputPath), { recursive: true });
     writeFileSync(outputPath, text, "utf8");
     return;
   }
+  process.stdout.write(text);
+}
+
+export function emitFormattedOutput(input: {
+  format: OutputFormat;
+  jsonValue: unknown;
+  rows: TableRow[];
+  columns: string[];
+  outputPath?: string;
+}): void {
+  let text: string;
+  switch (input.format) {
+    case "json":
+      text = formatJson(input.jsonValue);
+      break;
+    case "csv":
+      text = formatCsv(input.rows, input.columns);
+      break;
+    case "table":
+      text = formatTable(input.rows, input.columns);
+      break;
+    default: {
+      const exhaustive: never = input.format;
+      throw new Error(`Unsupported format: ${String(exhaustive)}`);
+    }
+  }
+
+  if (input.outputPath) {
+    writeFormattedOutput(text, input.outputPath);
+    process.stderr.write(`Wrote ${input.outputPath}\n`);
+    return;
+  }
+
   process.stdout.write(text);
 }
 

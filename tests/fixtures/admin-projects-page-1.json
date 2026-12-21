@@ -1,0 +1,38 @@
+{
+  "pagination": {
+    "limit": 2,
+    "offset": 0,
+    "totalResults": 3,
+    "nextUrl": "https://developer.api.autodesk.com/construction/admin/v1/accounts/hub-example-0001/projects?limit=2&offset=2"
+  },
+  "results": [
+    {
+      "id": "project-example-0001",
+      "accountId": "hub-example-0001",
+      "name": "Example Project",
+      "status": "active",
+      "type": "Office",
+      "classification": "production",
+      "platform": "acc",
+      "jobNumber": "EX-0001",
+      "startDate": "2024-01-15",
+      "endDate": "2026-12-31",
+      "createdAt": "2024-01-10T09:00:00.000Z",
+      "updatedAt": "2026-03-01T12:00:00.000Z"
+    },
+    {
+      "id": "project-example-0002",
+      "accountId": "hub-example-0001",
+      "name": "Harbour Offices",
+      "status": "active",
+      "type": "Hospital",
+      "classification": "production",
+      "platform": "acc",
+      "jobNumber": "EX-0002",
+      "startDate": "2025-04-01",
+      "endDate": "2027-06-30",
+      "createdAt": "2025-03-20T09:00:00.000Z",
+      "updatedAt": "2026-04-01T12:00:00.000Z"
+    }
+  ]
+}

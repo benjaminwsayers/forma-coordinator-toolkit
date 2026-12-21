@@ -14,13 +14,17 @@ import {
   getFolderTree,
   listHubs,
   listIssues,
+  listProjectTemplates,
   listProjects,
   listReviewWorkflows,
   listReviews,
+  resolveProject,
+  resolveProjectId,
   runDoctor,
   whoami,
 } from "../tools/index.js";
 import {
+  emitFormattedOutput,
   formatCsv,
   formatJson,
   formatTable,
@@ -171,63 +175,141 @@ program
   .description("Hub commands")
   .command("list")
   .description("List accessible hubs")
+  .option("--name <name>", "Filter hubs by name")
   .option("--json", "Print JSON")
-  .action(async (options: { json?: boolean }) => {
+  .option("--format <format>", "Output format: table, json, or csv")
+  .option("--output <path>", "Write output to a local file")
+  .action(async (options: {
+    name?: string;
+    json?: boolean;
+    format?: string;
+    output?: string;
+  }) => {
     const session = createSession();
-    const hubs = await listHubs({ api: session.api, config: session.config });
-    if (options.json) {
-      printJson(hubs);
-      return;
-    }
-    printTable(
-      hubs.map((hub) => ({
-        id: hub.id,
-        name: hub.name,
-        region: hub.region,
-        type: hub.type,
-      })),
-      ["name", "id", "region", "type"],
+    const hubs = await listHubs(
+      { api: session.api, config: session.config },
+      { name: options.name },
     );
+    const rows = hubs.map((hub) => ({
+      id: hub.id,
+      name: hub.name,
+      region: hub.region,
+      type: hub.type,
+    }));
+    emitFormattedOutput({
+      format: resolveOutputFormat(options),
+      jsonValue: hubs,
+      rows,
+      columns: ["name", "id", "region", "type"],
+      outputPath: options.output,
+    });
   });
 
-program
-  .command("projects")
-  .description("Project commands")
+const projectsCommand = program.command("projects").description("Project commands");
+projectsCommand
   .command("list")
   .requiredOption("--hub <hubId>", "Hub ID, for example b.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx")
+  .option("--status <status>", "Filter by status, comma-separated")
+  .option("--name <name>", "Filter projects by name")
   .option("--json", "Print JSON")
-  .action(async (options: { hub: string; json?: boolean }) => {
+  .option("--format <format>", "Output format: table, json, or csv")
+  .option("--output <path>", "Write output to a local file")
+  .action(async (options: {
+    hub: string;
+    status?: string;
+    name?: string;
+    json?: boolean;
+    format?: string;
+    output?: string;
+  }) => {
     const session = createSession();
     const projects = await listProjects(
       { api: session.api, config: session.config },
       options.hub,
+      { status: options.status, name: options.name },
     );
-    if (options.json) {
-      printJson(projects);
-      return;
-    }
-    printTable(
-      projects.map((project) => ({
-        name: project.name,
-        id: project.id,
-        status: project.status,
-      })),
-      ["name", "id", "status"],
+    emitFormattedOutput({
+      format: resolveOutputFormat(options),
+      jsonValue: projects,
+      rows: projects.map(projectRow),
+      columns: PROJECT_COLUMNS,
+      outputPath: options.output,
+    });
+  });
+
+projectsCommand
+  .command("templates")
+  .description("List project templates for later template-based creation")
+  .requiredOption("--hub <hubId>", "Hub ID, for example b.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx")
+  .option("--status <status>", "Filter by status, comma-separated")
+  .option("--name <name>", "Filter templates by name")
+  .option("--json", "Print JSON")
+  .option("--format <format>", "Output format: table, json, or csv")
+  .option("--output <path>", "Write output to a local file")
+  .action(async (options: {
+    hub: string;
+    status?: string;
+    name?: string;
+    json?: boolean;
+    format?: string;
+    output?: string;
+  }) => {
+    const session = createSession();
+    const templates = await listProjectTemplates(
+      { api: session.api, config: session.config },
+      options.hub,
+      { status: options.status, name: options.name },
     );
+    emitFormattedOutput({
+      format: resolveOutputFormat(options),
+      jsonValue: templates,
+      rows: templates.map(projectRow),
+      columns: PROJECT_COLUMNS,
+      outputPath: options.output,
+    });
+  });
+
+projectsCommand
+  .command("resolve")
+  .description("Resolve a project name or ID to a project ID")
+  .requiredOption("--project <nameOrId>", "Project name or ID, with or without the b. prefix")
+  .option("--hub <hubId>", "Hub ID used to narrow the search")
+  .option("--json", "Print JSON")
+  .option("--format <format>", "Output format: table, json, or csv")
+  .option("--output <path>", "Write output to a local file")
+  .action(async (options: {
+    project: string;
+    hub?: string;
+    json?: boolean;
+    format?: string;
+    output?: string;
+  }) => {
+    const session = createSession();
+    const project = await resolveProject(
+      { api: session.api, config: session.config },
+      { project: options.project, hubId: options.hub },
+    );
+    emitFormattedOutput({
+      format: resolveOutputFormat(options),
+      jsonValue: project,
+      rows: [projectRow(project)],
+      columns: PROJECT_COLUMNS,
+      outputPath: options.output,
+    });
   });
 
 const project = program.command("project").description("Project inspection");
 project
   .command("users")
   .description("Read-only export of project members, roles, companies, and product access")
-  .requiredOption("--project <projectId>", "Project ID, with or without the b. prefix")
+  .requiredOption("--project <project>", "Project name or ID, with or without the b. prefix")
+  .option("--hub <hubId>", "Hub ID used when resolving a project name")
   .option("--json", "Print JSON")
-  .action(async (options: { project: string; json?: boolean }) => {
+  .action(async (options: { project: string; hub?: string; json?: boolean }) => {
     const session = createSession();
-    const result = await exportProjectUsers(
-      { api: session.api, config: session.config },
-      options.project,
-    );
+    const context = { api: session.api, config: session.config };
+    const projectId = await resolveProjectId(context, options.project, options.hub);
+    const result = await exportProjectUsers(context, projectId);
     if (options.json) {
       printJson(result);
       return;
@@ -254,7 +336,7 @@ program
   .description("Docs folder commands")
   .command("tree")
   .requiredOption("--hub <hubId>", "Hub ID")
-  .requiredOption("--project <projectId>", "Project ID")
+  .requiredOption("--project <project>", "Project name or ID")
   .option("--max-depth <n>", "Maximum folder depth", "12")
   .option("--json", "Print JSON")
   .action(async (options: {
@@ -264,14 +346,13 @@ program
     json?: boolean;
   }) => {
     const session = createSession();
-    const tree = await getFolderTree(
-      { api: session.api, config: session.config },
-      {
-        hubId: options.hub,
-        projectId: options.project,
-        maxDepth: Number(options.maxDepth),
-      },
-    );
+    const context = { api: session.api, config: session.config };
+    const projectId = await resolveProjectId(context, options.project, options.hub);
+    const tree = await getFolderTree(context, {
+      hubId: options.hub,
+      projectId,
+      maxDepth: Number(options.maxDepth),
+    });
     if (options.json) {
       printJson(tree);
       return;
@@ -284,7 +365,7 @@ program
   .description("Docs permission commands")
   .command("audit")
   .requiredOption("--hub <hubId>", "Hub ID")
-  .requiredOption("--project <projectId>", "Project ID")
+  .requiredOption("--project <project>", "Project name or ID")
   .option("--max-depth <n>", "Maximum folder depth", "12")
   .option("--json", "Print JSON")
   .action(async (options: {
@@ -294,14 +375,13 @@ program
     json?: boolean;
   }) => {
     const session = createSession();
-    const audit = await auditPermissions(
-      { api: session.api, config: session.config },
-      {
-        hubId: options.hub,
-        projectId: options.project,
-        maxDepth: Number(options.maxDepth),
-      },
-    );
+    const context = { api: session.api, config: session.config };
+    const projectId = await resolveProjectId(context, options.project, options.hub);
+    const audit = await auditPermissions(context, {
+      hubId: options.hub,
+      projectId,
+      maxDepth: Number(options.maxDepth),
+    });
     if (options.json) {
       printJson(audit);
       return;
@@ -325,24 +405,24 @@ const reviews = program.command("reviews").description("Review commands");
 reviews
   .command("list")
   .description("Read-only list of project reviews")
-  .requiredOption("--project <projectId>", "Project ID")
+  .requiredOption("--project <project>", "Project name or ID")
+  .option("--hub <hubId>", "Hub ID used when resolving a project name")
   .option("--status <status>", "Filter by review status, for example OPEN")
   .option("--json", "Print JSON")
   .option("--format <format>", "Output format: table, json, or csv", "table")
   .option("--output <path>", "Write output to a local file instead of stdout")
   .action(async (options: {
     project: string;
+    hub?: string;
     status?: string;
     json?: boolean;
     format?: string;
     output?: string;
   }) => {
     const session = createSession();
-    const result = await listReviews(
-      { api: session.api, config: session.config },
-      options.project,
-      { status: options.status },
-    );
+    const context = { api: session.api, config: session.config };
+    const projectId = await resolveProjectId(context, options.project, options.hub);
+    const result = await listReviews(context, projectId, { status: options.status });
     writeListOutput({
       format: resolveOutputFormat(options),
       outputPath: options.output,
@@ -373,21 +453,22 @@ reviews
 reviews
   .command("workflows")
   .description("Read-only list of project review workflows")
-  .requiredOption("--project <projectId>", "Project ID")
+  .requiredOption("--project <project>", "Project name or ID")
+  .option("--hub <hubId>", "Hub ID used when resolving a project name")
   .option("--json", "Print JSON")
   .option("--format <format>", "Output format: table, json, or csv", "table")
   .option("--output <path>", "Write output to a local file instead of stdout")
   .action(async (options: {
     project: string;
+    hub?: string;
     json?: boolean;
     format?: string;
     output?: string;
   }) => {
     const session = createSession();
-    const result = await listReviewWorkflows(
-      { api: session.api, config: session.config },
-      options.project,
-    );
+    const context = { api: session.api, config: session.config };
+    const projectId = await resolveProjectId(context, options.project, options.hub);
+    const result = await listReviewWorkflows(context, projectId);
     writeListOutput({
       format: resolveOutputFormat(options),
       outputPath: options.output,
@@ -408,7 +489,8 @@ program
   .description("Issue commands")
   .command("list")
   .description("Read-only list of project issues")
-  .requiredOption("--project <projectId>", "Project ID")
+  .requiredOption("--project <project>", "Project name or ID")
+  .option("--hub <hubId>", "Hub ID used when resolving a project name")
   .option("--open", "Only include issues that are not closed")
   .option("--overdue", "Only include open issues with a due date before today")
   .option("--status <status>", "Filter by issue status, for example open")
@@ -418,6 +500,7 @@ program
   .option("--output <path>", "Write output to a local file instead of stdout")
   .action(async (options: {
     project: string;
+    hub?: string;
     open?: boolean;
     overdue?: boolean;
     status?: string;
@@ -427,16 +510,14 @@ program
     output?: string;
   }) => {
     const session = createSession();
-    const result = await listIssues(
-      { api: session.api, config: session.config },
-      options.project,
-      {
-        open: options.open,
-        overdue: options.overdue,
-        status: options.status,
-        assignee: options.assignee,
-      },
-    );
+    const context = { api: session.api, config: session.config };
+    const projectId = await resolveProjectId(context, options.project, options.hub);
+    const result = await listIssues(context, projectId, {
+      open: options.open,
+      overdue: options.overdue,
+      status: options.status,
+      assignee: options.assignee,
+    });
     writeListOutput({
       format: resolveOutputFormat(options),
       outputPath: options.output,
@@ -460,6 +541,42 @@ program
   .action(async () => {
     await import("../mcp/index.js");
   });
+
+const PROJECT_COLUMNS = [
+  "name",
+  "id",
+  "status",
+  "type",
+  "classification",
+  "startDate",
+  "endDate",
+  "createdAt",
+  "updatedAt",
+];
+
+function projectRow(project: {
+  name: string;
+  id: string;
+  status?: string;
+  type?: string;
+  classification?: string;
+  startDate?: string;
+  endDate?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}): Record<string, string | undefined> {
+  return {
+    name: project.name,
+    id: project.id,
+    status: project.status,
+    type: project.type,
+    classification: project.classification,
+    startDate: project.startDate,
+    endDate: project.endDate,
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt,
+  };
+}
 
 function writeListOutput(input: {
   format: OutputFormat;
