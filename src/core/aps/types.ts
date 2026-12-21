@@ -117,3 +117,14 @@ export interface JsonApiResource {
     };
   };
 }
+
+export interface HubWarning {
+  httpStatus?: string;
+  title?: string;
+  detail?: string;
+}
+
+export interface HubInspection {
+  hubs: HubSummary[];
+  warnings: HubWarning[];
+}

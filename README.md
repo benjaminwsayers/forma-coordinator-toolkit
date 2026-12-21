@@ -38,8 +38,9 @@ cp .env.example .env
 Edit `.env` with your APS app credentials, then:
 
 ```bash
-npx forma auth login
-npx forma auth status
+npx forma login
+npx forma whoami
+npx forma doctor
 npx forma hubs list
 ```
 
@@ -49,7 +50,8 @@ npx forma hubs list
 2. Add the callback URL `http://localhost:8787/callback`.
 3. Copy the Client ID and Client Secret into local `.env`.
 4. Ask a hub admin to add the Client ID under Hub Admin → Custom Integrations.
-5. Sign in with `forma auth login`. The CLI opens a browser, listens on localhost, and stores tokens in `~/.forma-toolkit/tokens.json`.
+5. Sign in with `forma login`. The CLI opens a browser, listens on localhost, and stores tokens in `~/.forma-toolkit/tokens.json`.
+6. Run `forma doctor` to check app config, hub custom integration, region header, token type, and admin rights.
 
 Default scopes are read-only:
 
@@ -60,9 +62,11 @@ data:read account:read user-profile:read
 ## CLI examples
 
 ```bash
+forma login
 forma auth login
 forma auth status
 forma whoami
+forma doctor
 forma hubs list
 forma hubs list --json
 forma projects list --hub b.hub-example-0001
@@ -103,6 +107,7 @@ The MCP process reads `.env` from the current working directory and uses the sam
 Read-only MCP tools:
 
 - `whoami`
+- `doctor`
 - `auth_status`
 - `list_hubs`
 - `list_projects`
@@ -136,6 +141,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and commit workflow.
 ## Scope
 
 This toolkit covers Autodesk ACC / Forma wrappers, connectors, and coordinator automation. It does not include naming-standard checks or information-requirement tooling.
+
+SSA credentials are optional. Configure `APS_SSA_ID`, `APS_SSA_KEY_ID`, and `APS_SSA_PRIVATE_KEY_PATH` only when preparing scheduled batch jobs. Interactive coordinator work uses 3-legged login.
 
 ## License
 

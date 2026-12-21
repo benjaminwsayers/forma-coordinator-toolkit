@@ -8,7 +8,9 @@ import {
 import type {
   FolderNode,
   FolderPermissionRow,
+  HubInspection,
   HubSummary,
+  HubWarning,
   IssueSummary,
   IssueTypeSummary,
   JsonApiResource,
@@ -27,13 +29,52 @@ export class FormaApi {
   }
 
   async listHubs(): Promise<HubSummary[]> {
-    const hubs = await this.http.getJsonApiPages<JsonApiResource>("/project/v1/hubs");
-    return hubs.map((hub) => ({
-      id: hub.id,
-      name: hub.attributes?.name ?? hub.id,
-      region: hub.attributes?.region,
-      type: hub.attributes?.extension?.type,
-    }));
+    const inspection = await this.inspectHubs();
+    return inspection.hubs;
+  }
+
+  async inspectHubs(): Promise<HubInspection> {
+    const hubs: HubSummary[] = [];
+    const warnings: HubWarning[] = [];
+    let nextPath: string | undefined = "/project/v1/hubs";
+    let nextQuery: Record<string, string> | undefined;
+    let guard = 0;
+
+    while (nextPath) {
+      guard += 1;
+      if (guard > 500) {
+        break;
+      }
+
+      const page: JsonApiHubPage = await this.http.get<JsonApiHubPage>(
+        nextPath,
+        nextQuery,
+      );
+      for (const hub of page.data ?? []) {
+        hubs.push({
+          id: hub.id,
+          name: hub.attributes?.name ?? hub.id,
+          region: hub.attributes?.region,
+          type: hub.attributes?.extension?.type,
+        });
+      }
+      for (const warning of page.meta?.warnings ?? []) {
+        warnings.push({
+          httpStatus: warning.HttpStatusCode,
+          title: warning.Title,
+          detail: warning.Detail,
+        });
+      }
+
+      const nextHref = readNextHref(page.links?.next);
+      if (!nextHref) {
+        break;
+      }
+      nextPath = nextHref;
+      nextQuery = undefined;
+    }
+
+    return { hubs, warnings };
   }
 
   async listProjects(hubId: string): Promise<ProjectSummary[]> {
@@ -389,4 +430,30 @@ function stringArray(value: unknown): string[] {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+interface JsonApiHubPage {
+  data?: JsonApiResource[];
+  links?: {
+    next?: { href?: string } | string;
+  };
+  meta?: {
+    warnings?: Array<{
+      HttpStatusCode?: string;
+      Title?: string;
+      Detail?: string;
+    }>;
+  };
+}
+
+function readNextHref(
+  next: { href?: string } | string | undefined,
+): string | undefined {
+  if (!next) {
+    return undefined;
+  }
+  if (typeof next === "string") {
+    return next;
+  }
+  return next.href;
 }

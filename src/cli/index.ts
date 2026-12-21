@@ -5,6 +5,7 @@ import { clearTokens } from "../core/auth/token-store.js";
 import { loadConfig } from "../core/config.js";
 import { loadDotEnv } from "../core/env.js";
 import { ToolkitError } from "../core/errors.js";
+import { redactSecrets } from "../core/redact.js";
 import { createSession } from "../core/session.js";
 import {
   auditPermissions,
@@ -16,6 +17,7 @@ import {
   listProjects,
   listReviewWorkflows,
   listReviews,
+  runDoctor,
   whoami,
 } from "../tools/index.js";
 import {
@@ -39,21 +41,29 @@ program
   .description("Local read-only Forma / ACC coordinator toolkit")
   .version("0.1.0");
 
+async function runLogin(options: { browser: boolean }): Promise<void> {
+  const config = loadConfig();
+  const result = await loginWithBrowser(config, {
+    openBrowser: options.browser,
+  });
+  process.stdout.write(
+    `Logged in. Token expires at ${new Date(result.tokens.expiresAt).toISOString()}\n`,
+  );
+}
+
+program
+  .command("login")
+  .description("Sign in with 3-legged APS OAuth (PKCE + localhost callback)")
+  .option("--no-browser", "Print the authorize URL without opening a browser")
+  .action(runLogin);
+
 const auth = program.command("auth").description("APS user login");
 
 auth
   .command("login")
   .description("Sign in with 3-legged APS OAuth (PKCE + state)")
   .option("--no-browser", "Print the authorize URL without opening a browser")
-  .action(async (options: { browser: boolean }) => {
-    const config = loadConfig();
-    const result = await loginWithBrowser(config, {
-      openBrowser: options.browser,
-    });
-    process.stdout.write(
-      `Logged in. Token expires at ${new Date(result.tokens.expiresAt).toISOString()}\n`,
-    );
-  });
+  .action(runLogin);
 
 auth
   .command("status")
@@ -98,15 +108,61 @@ program
       printJson(result);
       return;
     }
-    process.stdout.write(`Logged in: ${result.status.loggedIn ? "yes" : "no"}\n`);
-    if (result.profile) {
-      const name = String(result.profile.name ?? result.profile.userName ?? "");
-      const email = String(result.profile.email ?? result.profile.emailId ?? "");
-      process.stdout.write(`User: ${name}\n`);
-      process.stdout.write(`Email: ${email}\n`);
+    process.stdout.write(`Logged in: ${result.loggedIn ? "yes" : "no"}\n`);
+    if (result.user?.name) {
+      process.stdout.write(`User: ${result.user.name}\n`);
     }
-    if (result.status.scopes.length > 0) {
-      process.stdout.write(`Scopes: ${result.status.scopes.join(" ")}\n`);
+    if (result.user?.email) {
+      process.stdout.write(`Email: ${result.user.email}\n`);
+    }
+    if (result.user?.id) {
+      process.stdout.write(`User ID: ${result.user.id}\n`);
+    }
+    if (result.tokenKindLabel) {
+      process.stdout.write(`Token kind: ${result.tokenKindLabel}\n`);
+    }
+    if (result.tokenType) {
+      process.stdout.write(`Token type: ${result.tokenType}\n`);
+    }
+    if (result.expiresAt) {
+      process.stdout.write(`Expires at: ${result.expiresAt}\n`);
+    }
+    if (result.scopes.length > 0) {
+      process.stdout.write(`Scopes: ${result.scopes.join(" ")}\n`);
+    }
+    if (result.profileError) {
+      process.stdout.write(`Profile: ${result.profileError}\n`);
+    }
+  });
+
+program
+  .command("doctor")
+  .description("Check APS app config, login, hub provisioning, region, token type, and admin rights")
+  .option("--hub <hubId>", "Hub ID to inspect")
+  .option("--project <projectId>", "Project ID to inspect")
+  .option("--json", "Print JSON")
+  .action(async (options: { hub?: string; project?: string; json?: boolean }) => {
+    const config = loadConfig({ requireClientId: false });
+    const session = config.clientId && getAuthStatus(config).loggedIn
+      ? createSession()
+      : undefined;
+    const report = await runDoctor(config, session?.api, {
+      hubId: options.hub,
+      projectId: options.project,
+    });
+    if (options.json) {
+      printJson(report);
+    } else {
+      for (const check of report.checks) {
+        process.stdout.write(`[${check.status.toUpperCase()}] ${check.title}: ${check.message}\n`);
+        if (check.remediation) {
+          process.stdout.write(`  Fix: ${check.remediation}\n`);
+        }
+      }
+      process.stdout.write(report.ok ? "Doctor: pass\n" : "Doctor: fail\n");
+    }
+    if (!report.ok) {
+      process.exitCode = 1;
     }
   });
 
@@ -433,6 +489,6 @@ program.parseAsync(process.argv).catch((error: unknown) => {
   const message = error instanceof ToolkitError || error instanceof Error
     ? error.message
     : String(error);
-  console.error(message);
+  console.error(redactSecrets(message));
   process.exitCode = 1;
 });
