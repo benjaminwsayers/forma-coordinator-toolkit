@@ -67,12 +67,16 @@ forma hubs list
 forma hubs list --json
 forma projects list --hub b.hub-example-0001
 forma project users --project b.project-example-0001
+forma project users --project b.project-example-0001 --format csv
+forma project users --project b.project-example-0001 --format xlsx --out project-users.xlsx
 forma folders tree --hub b.hub-example-0001 --project b.project-example-0001
 forma permissions audit --hub b.hub-example-0001 --project b.project-example-0001
 forma reviews list --project b.project-example-0001
 forma issues list --project b.project-example-0001
 forma auth logout
 ```
+
+`forma project users` is a read-only audit. It lists members with company, roles, and project admin flag, marks pending users as `PENDING` and disabled or deleted users as `INACTIVE`, and can write `table`, `json`, `csv`, or `xlsx`. Admin GET traffic is throttled below the 600 requests/minute Hub Admin read limit.
 
 Project IDs may be supplied with or without the Data Management `b.` prefix. Admin, permissions, and issues calls strip the prefix automatically.
 
@@ -105,6 +109,7 @@ Read-only MCP tools:
 - `list_hubs`
 - `list_projects`
 - `list_project_users`
+- `audit_project_users`
 - `list_folder_tree`
 - `audit_folder_permissions`
 - `list_reviews`

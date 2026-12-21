@@ -122,18 +122,46 @@ function createServer(): McpServer {
     "list_project_users",
     {
       description:
-        "Read-only export of project members, roles, companies, and product access.",
+        "Read-only audit of project members, roles, companies, status flags, and access.",
       inputSchema: z.object({
         projectId: z.string().describe("Project ID, with or without the b. prefix"),
+        hubId: z.string().optional().describe("Optional hub ID, with or without the b. prefix"),
       }),
     },
-    async ({ projectId }) => {
+    async ({ projectId, hubId }) => {
       try {
         const session = createSession({ allowWrites: false });
         return textResult(
           await exportProjectUsers(
             { api: session.api, config: session.config },
             projectId,
+            { hubId },
+          ),
+        );
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "audit_project_users",
+    {
+      description:
+        "Read-only project users and roles audit with company names, pending/inactive flags, and project admin status.",
+      inputSchema: z.object({
+        projectId: z.string().describe("Project ID, with or without the b. prefix"),
+        hubId: z.string().optional().describe("Optional hub ID, with or without the b. prefix"),
+      }),
+    },
+    async ({ projectId, hubId }) => {
+      try {
+        const session = createSession({ allowWrites: false });
+        return textResult(
+          await exportProjectUsers(
+            { api: session.api, config: session.config },
+            projectId,
+            { hubId },
           ),
         );
       } catch (error) {

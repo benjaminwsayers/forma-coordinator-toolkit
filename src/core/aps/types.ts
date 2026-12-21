@@ -19,6 +19,7 @@ export interface ProjectUserSummary {
   status?: string;
   companyId?: string | null;
   companyName?: string | null;
+  roleIds?: string[];
   roles: Array<{ id: string; name: string }>;
   accessLevels?: {
     accountAdmin?: boolean;
@@ -26,6 +27,26 @@ export interface ProjectUserSummary {
     executive?: boolean;
   };
   products: Array<{ key: string; access: string }>;
+}
+
+export interface AccProjectDetails {
+  id: string;
+  name?: string;
+  accountId?: string;
+}
+
+export interface CompanySummary {
+  id: string;
+  name: string;
+  trade?: string;
+  status?: string;
+}
+
+export interface UserRoleSummary {
+  id: string;
+  name: string;
+  status?: string;
+  projectIds: string[];
 }
 
 export interface FolderNode {

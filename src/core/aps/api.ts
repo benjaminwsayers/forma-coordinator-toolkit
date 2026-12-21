@@ -1,11 +1,15 @@
 import { APS_USERINFO_URL } from "../config.js";
 import type { ApsHttpClient } from "../http.js";
+import { ApsHttpError } from "../errors.js";
 import {
   encodePathSegment,
+  toAccAccountId,
   toAccProjectId,
   toDataManagementProjectId,
 } from "../ids.js";
 import type {
+  AccProjectDetails,
+  CompanySummary,
   FolderNode,
   FolderPermissionRow,
   HubSummary,
@@ -15,6 +19,7 @@ import type {
   ProjectUserSummary,
   ReviewSummary,
   StatusCounts,
+  UserRoleSummary,
 } from "./types.js";
 
 export class FormaApi {
@@ -46,40 +51,114 @@ export class FormaApi {
     }));
   }
 
+  async getProject(projectId: string): Promise<AccProjectDetails> {
+    const accProjectId = toAccProjectId(projectId);
+    const project = await this.http.get<Record<string, unknown>>(
+      `/construction/admin/v1/projects/${encodePathSegment(accProjectId)}`,
+    );
+    return {
+      id: String(project.id ?? accProjectId),
+      name: optionalString(project.name),
+      accountId: optionalString(project.accountId),
+    };
+  }
+
   async listProjectUsers(projectId: string): Promise<ProjectUserSummary[]> {
     const accProjectId = toAccProjectId(projectId);
-    const users = await this.http.getOffsetPages<Record<string, unknown>>(
-      `/construction/admin/v1/projects/${encodePathSegment(accProjectId)}/users`,
-      { limit: 200 },
+    const path = `/construction/admin/v1/projects/${encodePathSegment(accProjectId)}/users`;
+    let users: Array<Record<string, unknown>>;
+    try {
+      users = await this.http.getOffsetPages<Record<string, unknown>>(
+        path,
+        {
+          limit: 200,
+          "filter[status]": "active,pending,disabled,deleted",
+        },
+        200,
+      );
+    } catch (error) {
+      if (!(error instanceof ApsHttpError) || error.status !== 400) {
+        throw error;
+      }
+      users = await this.http.getOffsetPages<Record<string, unknown>>(
+        path,
+        {
+          limit: 200,
+          "filter[status]": "active,pending,deleted",
+        },
+        200,
+      );
+    }
+
+    return users.map((user) => mapProjectUser(user));
+  }
+
+  async listProjectCompanies(projectId: string): Promise<CompanySummary[] | undefined> {
+    const accProjectId = toAccProjectId(projectId);
+    const path = `/construction/admin/v1/projects/${encodePathSegment(accProjectId)}/companies`;
+    try {
+      const firstPage = await this.http.get<unknown>(path, { limit: 200, offset: 0 });
+      if (Array.isArray(firstPage)) {
+        return readCompanyPayload(firstPage);
+      }
+      if (!isRecord(firstPage)) {
+        return [];
+      }
+
+      const companies = readCompanyPayload(firstPage);
+      const total = isRecord(firstPage.pagination)
+        && typeof firstPage.pagination.totalResults === "number"
+        ? firstPage.pagination.totalResults
+        : companies.length;
+      let offset = companies.length;
+      while (offset < total) {
+        const page = await this.http.get<unknown>(path, { limit: 200, offset });
+        const next = readCompanyPayload(page);
+        if (next.length === 0) {
+          break;
+        }
+        companies.push(...next);
+        offset += next.length;
+      }
+      return companies;
+    } catch (error) {
+      if (error instanceof ApsHttpError && (error.status === 404 || error.status === 403)) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  async listAccountCompanies(accountId: string): Promise<CompanySummary[]> {
+    const accAccountId = toAccAccountId(accountId);
+    const companies = await this.http.getOffsetPages<Record<string, unknown>>(
+      `/construction/admin/v1/accounts/${encodePathSegment(accAccountId)}/companies`,
+      { limit: 200, "filter[status]": "all" },
       200,
     );
+    return companies.map((company) => mapCompany(company));
+  }
 
-    return users.map((user) => ({
-      id: String(user.id ?? ""),
-      name: String(user.name ?? ""),
-      email: String(user.email ?? ""),
-      status: optionalString(user.status),
-      companyId: optionalNullableString(user.companyId),
-      companyName: optionalNullableString(user.companyName),
-      roles: Array.isArray(user.roles)
-        ? user.roles.map((role) => {
-            const item = role as { id?: string; name?: string };
-            return { id: String(item.id ?? ""), name: String(item.name ?? "") };
-          })
-        : [],
-      accessLevels: isRecord(user.accessLevels)
-        ? {
-            accountAdmin: Boolean(user.accessLevels.accountAdmin),
-            projectAdmin: Boolean(user.accessLevels.projectAdmin),
-            executive: Boolean(user.accessLevels.executive),
-          }
-        : undefined,
-      products: Array.isArray(user.products)
-        ? user.products.map((product) => {
-            const item = product as { key?: string; access?: string };
-            return { key: String(item.key ?? ""), access: String(item.access ?? "") };
-          })
-        : [],
+  async listUserRoles(
+    accountId: string,
+    userId: string,
+    projectId?: string,
+  ): Promise<UserRoleSummary[]> {
+    const accAccountId = toAccAccountId(accountId);
+    const query: Record<string, string | number> = { limit: 200 };
+    if (projectId) {
+      query["filter[projectId]"] = toAccProjectId(projectId);
+    }
+    const roles = await this.http.getOffsetPages<Record<string, unknown>>(
+      `/construction/admin/v1/accounts/${encodePathSegment(accAccountId)}/users/${encodePathSegment(userId)}/roles`,
+      query,
+      200,
+    );
+    return roles.map((role) => ({
+      id: String(role.id ?? ""),
+      name: String(role.name ?? ""),
+      status: optionalString(role.status),
+      projectIds: stringArray(role.projectIds),
     }));
   }
 
@@ -276,6 +355,60 @@ export function flattenFolders(nodes: FolderNode[]): FolderNode[] {
     visit(node);
   }
   return result;
+}
+
+function mapProjectUser(user: Record<string, unknown>): ProjectUserSummary {
+  return {
+    id: String(user.id ?? ""),
+    name: String(user.name ?? ""),
+    email: String(user.email ?? ""),
+    status: optionalString(user.status),
+    companyId: optionalNullableString(user.companyId),
+    companyName: optionalNullableString(user.companyName),
+    roleIds: stringArray(user.roleIds),
+    roles: Array.isArray(user.roles)
+      ? user.roles.map((role) => {
+          const item = role as { id?: string; name?: string };
+          return { id: String(item.id ?? ""), name: String(item.name ?? "") };
+        })
+      : [],
+    accessLevels: isRecord(user.accessLevels)
+      ? {
+          accountAdmin: Boolean(user.accessLevels.accountAdmin),
+          projectAdmin: Boolean(user.accessLevels.projectAdmin),
+          executive: Boolean(user.accessLevels.executive),
+        }
+      : undefined,
+    products: Array.isArray(user.products)
+      ? user.products.map((product) => {
+          const item = product as { key?: string; access?: string };
+          return { key: String(item.key ?? ""), access: String(item.access ?? "") };
+        })
+      : [],
+  };
+}
+
+function mapCompany(company: Record<string, unknown>): CompanySummary {
+  return {
+    id: String(company.id ?? ""),
+    name: String(company.name ?? company.id ?? ""),
+    trade: optionalString(company.trade),
+    status: optionalString(company.status),
+  };
+}
+
+function readCompanyPayload(payload: unknown): CompanySummary[] {
+  if (Array.isArray(payload)) {
+    return payload
+      .filter((item): item is Record<string, unknown> => isRecord(item))
+      .map((company) => mapCompany(company));
+  }
+  if (isRecord(payload) && Array.isArray(payload.results)) {
+    return payload.results
+      .filter((item): item is Record<string, unknown> => isRecord(item))
+      .map((company) => mapCompany(company));
+  }
+  return [];
 }
 
 function optionalString(value: unknown): string | undefined {

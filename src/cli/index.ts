@@ -1,10 +1,12 @@
 #!/usr/bin/env node
+import { writeFileSync } from "node:fs";
 import { Command } from "commander";
 import { loginWithBrowser } from "../core/auth/login.js";
 import { clearTokens } from "../core/auth/token-store.js";
 import { loadConfig } from "../core/config.js";
 import { loadDotEnv } from "../core/env.js";
 import { ToolkitError } from "../core/errors.js";
+import { parseOutputFormat, toCsv, toXlsx, type OutputFormat } from "../core/export.js";
 import { createSession } from "../core/session.js";
 import {
   auditPermissions,
@@ -15,8 +17,10 @@ import {
   listIssues,
   listProjects,
   listReviews,
+  usersAuditSheets,
   whoami,
 } from "../tools/index.js";
+import type { ProjectUsersAudit } from "../tools/users.js";
 import { printFolderTree, printJson, printTable } from "./format.js";
 
 loadDotEnv();
@@ -151,34 +155,30 @@ program
 const project = program.command("project").description("Project inspection");
 project
   .command("users")
-  .description("Read-only export of project members, roles, companies, and product access")
+  .description("Read-only audit of project members, roles, companies, and access")
   .requiredOption("--project <projectId>", "Project ID, with or without the b. prefix")
+  .option("--hub <hubId>", "Hub ID, with or without the b. prefix")
   .option("--json", "Print JSON")
-  .action(async (options: { project: string; json?: boolean }) => {
+  .option("--format <format>", "Output format: table, json, csv, or xlsx", "table")
+  .option("--out <file>", "Write csv, json, or xlsx output to a local file")
+  .action(async (options: {
+    project: string;
+    hub?: string;
+    json?: boolean;
+    format: string;
+    out?: string;
+  }) => {
     const session = createSession();
     const result = await exportProjectUsers(
       { api: session.api, config: session.config },
       options.project,
+      { hubId: options.hub },
     );
-    if (options.json) {
-      printJson(result);
-      return;
-    }
-    process.stdout.write(`Users: ${result.total}\n`);
-    printTable(
-      result.users.map((user) => ({
-        name: user.name,
-        email: user.email,
-        company: user.companyName ?? "",
-        roles: user.roles.map((role) => role.name).join(", "),
-        status: user.status,
-        products: user.products
-          .filter((product) => product.access !== "none")
-          .map((product) => `${product.key}:${product.access}`)
-          .join(", "),
-      })),
-      ["name", "email", "company", "roles", "status", "products"],
+    const format = parseOutputFormat(
+      options.json && options.format === "table" ? "json" : options.format,
+      options.json,
     );
+    writeUsersAudit(result, format, options.out);
   });
 
 program
@@ -315,6 +315,65 @@ program
   .action(async () => {
     await import("../mcp/index.js");
   });
+
+function writeUsersAudit(
+  audit: ProjectUsersAudit,
+  format: OutputFormat,
+  outFile?: string,
+): void {
+  const sheets = usersAuditSheets(audit);
+  const usersSheet = sheets[0];
+  const companiesSheet = sheets[1];
+
+  switch (format) {
+    case "json": {
+      const payload = `${JSON.stringify(audit, null, 2)}\n`;
+      writeTextOutput(payload, outFile);
+      return;
+    }
+    case "csv": {
+      if (!usersSheet) {
+        throw new ToolkitError("EXPORT_EMPTY", "Users sheet is missing.");
+      }
+      writeTextOutput(toCsv(usersSheet), outFile);
+      return;
+    }
+    case "xlsx": {
+      if (!outFile) {
+        throw new ToolkitError("EXPORT_PATH", "XLSX export requires --out <file>.");
+      }
+      writeFileSync(outFile, toXlsx(sheets));
+      process.stdout.write(`Wrote ${outFile}\n`);
+      return;
+    }
+    case "table": {
+      process.stdout.write(
+        `Users: ${audit.total}  Active: ${audit.summary.active}  Pending: ${audit.summary.pending}  Disabled: ${audit.summary.disabled}  Flagged: ${audit.summary.flagged}\n`,
+      );
+      if (usersSheet) {
+        printTable(usersSheet.rows, usersSheet.columns);
+      }
+      process.stdout.write(`Companies: ${audit.companies.length}\n`);
+      if (companiesSheet) {
+        printTable(companiesSheet.rows, companiesSheet.columns);
+      }
+      return;
+    }
+    default: {
+      const exhaustive: never = format;
+      throw new ToolkitError("EXPORT_FORMAT", `Unsupported format ${String(exhaustive)}`);
+    }
+  }
+}
+
+function writeTextOutput(payload: string, outFile?: string): void {
+  if (outFile) {
+    writeFileSync(outFile, payload, "utf8");
+    process.stdout.write(`Wrote ${outFile}\n`);
+    return;
+  }
+  process.stdout.write(payload);
+}
 
 program.parseAsync(process.argv).catch((error: unknown) => {
   const message = error instanceof ToolkitError || error instanceof Error

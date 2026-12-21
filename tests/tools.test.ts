@@ -64,6 +64,8 @@ describe("read-only tool handlers", () => {
     assert.equal(result.users[0]?.companyName, "Example Studio");
     assert.equal(result.users[0]?.roles[0]?.name, "Coordinator");
     assert.equal(result.users[0]?.products[0]?.key, "docs");
+    assert.equal(result.users[0]?.status, "active");
+    assert.equal(result.users[0]?.projectAdmin, true);
   });
 
   it("builds a folder tree and permission audit", async () => {

@@ -1,0 +1,15 @@
+{
+  "pagination": {
+    "limit": 200,
+    "offset": 0,
+    "totalResults": 1
+  },
+  "results": [
+    {
+      "id": "role-example-0002",
+      "status": "active",
+      "name": "Architect",
+      "projectIds": ["project-example-0001"]
+    }
+  ]
+}
