@@ -1,4 +1,5 @@
-import { ApsHttpError, ToolkitError } from "./errors.js";
+import { createApsHttpError, ToolkitError } from "./errors.js";
+import { redactSecrets } from "./redact.js";
 import type { SafetyGuard } from "./safety.js";
 
 export type QueryValue = string | number | boolean | undefined;
@@ -115,7 +116,7 @@ export class ApsHttpClient {
 
       if (!response.ok) {
         const detail = await safeErrorText(response);
-        throw new ApsHttpError(
+        throw createApsHttpError(
           response.status,
           options.path,
           `APS request failed (${response.status}) for ${method} ${options.path}${detail ? `: ${detail}` : ""}`,
@@ -259,7 +260,7 @@ function readNextHref(
 async function safeErrorText(response: Response): Promise<string> {
   try {
     const text = await response.text();
-    return text.slice(0, 300).replace(/\s+/g, " ").trim();
+    return redactSecrets(text.slice(0, 300).replace(/\s+/g, " ").trim());
   } catch {
     return "";
   }

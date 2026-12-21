@@ -11,14 +11,18 @@ import {
 import type {
   FolderNode,
   FolderPermissionRow,
+  HubInspection,
   HubListFilters,
   HubSummary,
+  HubWarning,
   IssueSummary,
+  IssueTypeSummary,
   JsonApiResource,
   ProjectListFilters,
   ProjectSummary,
   ProjectUserSummary,
   ReviewSummary,
+  ReviewWorkflowSummary,
   StatusCounts,
 } from "./types.js";
 
@@ -30,15 +34,52 @@ export class FormaApi {
   }
 
   async listHubs(filters: HubListFilters = {}): Promise<HubSummary[]> {
-    const hubs = await this.http.getJsonApiPages<JsonApiResource>("/project/v1/hubs");
-    return hubs
-      .map((hub) => ({
-        id: hub.id,
-        name: hub.attributes?.name ?? hub.id,
-        region: hub.attributes?.region,
-        type: hub.attributes?.extension?.type,
-      }))
-      .filter((hub) => matchesName(hub.name, filters.name));
+    const inspection = await this.inspectHubs();
+    return inspection.hubs.filter((hub) => matchesName(hub.name, filters.name));
+  }
+
+  async inspectHubs(): Promise<HubInspection> {
+    const hubs: HubSummary[] = [];
+    const warnings: HubWarning[] = [];
+    let nextPath: string | undefined = "/project/v1/hubs";
+    let nextQuery: Record<string, string> | undefined;
+    let guard = 0;
+
+    while (nextPath) {
+      guard += 1;
+      if (guard > 500) {
+        break;
+      }
+
+      const page: JsonApiHubPage = await this.http.get<JsonApiHubPage>(
+        nextPath,
+        nextQuery,
+      );
+      for (const hub of page.data ?? []) {
+        hubs.push({
+          id: hub.id,
+          name: hub.attributes?.name ?? hub.id,
+          region: hub.attributes?.region,
+          type: hub.attributes?.extension?.type,
+        });
+      }
+      for (const warning of page.meta?.warnings ?? []) {
+        warnings.push({
+          httpStatus: warning.HttpStatusCode,
+          title: warning.Title,
+          detail: warning.Detail,
+        });
+      }
+
+      const nextHref = readNextHref(page.links?.next);
+      if (!nextHref) {
+        break;
+      }
+      nextPath = nextHref;
+      nextQuery = undefined;
+    }
+
+    return { hubs, warnings };
   }
 
   async listProjects(
@@ -298,10 +339,18 @@ export class FormaApi {
     return rows;
   }
 
-  async listReviews(projectId: string): Promise<ReviewSummary[]> {
+  async listReviews(
+    projectId: string,
+    filters: { status?: string } = {},
+  ): Promise<ReviewSummary[]> {
+    const query: Record<string, QueryValue> = { limit: 50 };
+    if (filters.status) {
+      query["filter[status]"] = filters.status;
+    }
+
     const reviews = await this.http.getOffsetPages<Record<string, unknown>>(
       `/construction/reviews/v1/projects/${encodePathSegment(projectId)}/reviews`,
-      { limit: 50 },
+      query,
       50,
     );
     return reviews.map((review) => ({
@@ -309,16 +358,71 @@ export class FormaApi {
       name: String(review.name ?? ""),
       status: String(review.status ?? "UNKNOWN"),
       sequenceId: optionalNumber(review.sequenceId),
+      workflowId: optionalString(review.workflowId),
+      currentStepId: optionalString(review.currentStepId),
+      currentStepDueDate: optionalString(review.currentStepDueDate),
       createdAt: optionalString(review.createdAt),
+      updatedAt: optionalString(review.updatedAt),
       finishedAt: optionalString(review.finishedAt),
     }));
   }
 
-  async listIssues(projectId: string): Promise<IssueSummary[]> {
+  async listReviewWorkflows(projectId: string): Promise<ReviewWorkflowSummary[]> {
+    const path =
+      `/construction/reviews/v1/projects/${encodePathSegment(projectId)}/workflows`;
+    const [active, inactive] = await Promise.all([
+      this.http.getOffsetPages<Record<string, unknown>>(
+        path,
+        { limit: 50, "filter[status]": "ACTIVE" },
+        50,
+      ),
+      this.http.getOffsetPages<Record<string, unknown>>(
+        path,
+        { limit: 50, "filter[status]": "INACTIVE" },
+        50,
+      ),
+    ]);
+
+    return [...active, ...inactive].map((workflow) => {
+      const steps = Array.isArray(workflow.steps)
+        ? workflow.steps.map((step) => {
+            const item = isRecord(step) ? step : {};
+            return {
+              id: String(item.id ?? ""),
+              name: String(item.name ?? item.id ?? ""),
+              type: optionalString(item.type),
+            };
+          })
+        : [];
+      return {
+        id: String(workflow.id ?? ""),
+        name: String(workflow.name ?? ""),
+        status: String(workflow.status ?? "UNKNOWN"),
+        description: optionalString(workflow.description),
+        stepCount: steps.length,
+        steps,
+        createdAt: optionalString(workflow.createdAt),
+        updatedAt: optionalString(workflow.updatedAt),
+      };
+    });
+  }
+
+  async listIssues(
+    projectId: string,
+    filters: { status?: string; assignedTo?: string } = {},
+  ): Promise<IssueSummary[]> {
     const accProjectId = toAccProjectId(projectId);
+    const query: Record<string, QueryValue> = { limit: 100 };
+    if (filters.status) {
+      query["filter[status]"] = filters.status;
+    }
+    if (filters.assignedTo) {
+      query["filter[assignedTo]"] = filters.assignedTo;
+    }
+
     const issues = await this.http.getOffsetPages<Record<string, unknown>>(
       `/construction/issues/v1/projects/${encodePathSegment(accProjectId)}/issues`,
-      { limit: 100 },
+      query,
       100,
     );
     return issues.map((issue) => ({
@@ -326,8 +430,33 @@ export class FormaApi {
       displayId: optionalNumber(issue.displayId),
       title: String(issue.title ?? ""),
       status: String(issue.status ?? "unknown"),
+      issueTypeId: optionalString(issue.issueTypeId),
+      issueSubtypeId: optionalString(issue.issueSubtypeId),
       assignedTo: optionalString(issue.assignedTo),
+      assignedToType: optionalString(issue.assignedToType),
       dueDate: optionalString(issue.dueDate),
+    }));
+  }
+
+  async listIssueTypes(projectId: string): Promise<IssueTypeSummary[]> {
+    const accProjectId = toAccProjectId(projectId);
+    const types = await this.http.getOffsetPages<Record<string, unknown>>(
+      `/construction/issues/v1/projects/${encodePathSegment(accProjectId)}/issue-types`,
+      { limit: 50, include: "subtypes" },
+      50,
+    );
+    return types.map((issueType) => ({
+      id: String(issueType.id ?? ""),
+      title: String(issueType.title ?? issueType.id ?? ""),
+      subtypes: Array.isArray(issueType.subtypes)
+        ? issueType.subtypes.map((subtype) => {
+            const item = isRecord(subtype) ? subtype : {};
+            return {
+              id: String(item.id ?? ""),
+              title: String(item.title ?? item.id ?? ""),
+            };
+          })
+        : [],
     }));
   }
 
@@ -418,6 +547,32 @@ function stringArray(value: unknown): string[] {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+interface JsonApiHubPage {
+  data?: JsonApiResource[];
+  links?: {
+    next?: { href?: string } | string;
+  };
+  meta?: {
+    warnings?: Array<{
+      HttpStatusCode?: string;
+      Title?: string;
+      Detail?: string;
+    }>;
+  };
+}
+
+function readNextHref(
+  next: { href?: string } | string | undefined,
+): string | undefined {
+  if (!next) {
+    return undefined;
+  }
+  if (typeof next === "string") {
+    return next;
+  }
+  return next.href;
 }
 
 function regionHeaders(region: string | undefined): Record<string, string> | undefined {

@@ -12,6 +12,12 @@ export const APS_TOKEN_URL =
 export const APS_API_BASE = "https://developer.api.autodesk.com";
 export const APS_USERINFO_URL = "https://developer.api.autodesk.com/userinfo";
 
+export interface SsaConfig {
+  accountId: string | undefined;
+  keyId: string | undefined;
+  privateKeyPath: string | undefined;
+}
+
 export interface ToolkitConfig {
   clientId: string;
   clientSecret: string | undefined;
@@ -21,6 +27,7 @@ export interface ToolkitConfig {
   formaHome: string;
   allowWrites: boolean;
   requestTimeoutMs: number;
+  ssa: SsaConfig;
 }
 
 export function defaultFormaHome(): string {
@@ -42,6 +49,9 @@ export function loadConfig(options?: { requireClientId?: boolean }): ToolkitConf
 
   const clientSecretRaw = process.env.APS_CLIENT_SECRET?.trim();
   const regionRaw = process.env.APS_REGION?.trim();
+  const ssaAccountId = process.env.APS_SSA_ID?.trim();
+  const ssaKeyId = process.env.APS_SSA_KEY_ID?.trim();
+  const ssaPrivateKeyPath = process.env.APS_SSA_PRIVATE_KEY_PATH?.trim();
 
   return {
     clientId,
@@ -52,5 +62,10 @@ export function loadConfig(options?: { requireClientId?: boolean }): ToolkitConf
     formaHome: defaultFormaHome(),
     allowWrites: envFlagEnabled("FORMA_ALLOW_WRITES", false),
     requestTimeoutMs: 30_000,
+    ssa: {
+      accountId: ssaAccountId ? ssaAccountId : undefined,
+      keyId: ssaKeyId ? ssaKeyId : undefined,
+      privateKeyPath: ssaPrivateKeyPath ? ssaPrivateKeyPath : undefined,
+    },
   };
 }

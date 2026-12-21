@@ -3,18 +3,20 @@ import { dirname } from "node:path";
 
 export type OutputFormat = "table" | "json" | "csv";
 
-export type TableRow = Record<string, string | number | boolean | undefined>;
+export type TableCell = string | number | boolean | undefined;
+
+export type TableRow = Record<string, TableCell>;
 
 export function printJson(value: unknown): void {
-  process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
-}
-
-export function formatJson(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
+  process.stdout.write(formatJson(value));
 }
 
 export function printTable(rows: TableRow[], columns: string[]): void {
   process.stdout.write(formatTable(rows, columns));
+}
+
+export function formatJson(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
 }
 
 export function formatTable(rows: TableRow[], columns: string[]): string {
@@ -41,28 +43,34 @@ export function formatTable(rows: TableRow[], columns: string[]): string {
 }
 
 export function formatCsv(rows: TableRow[], columns: string[]): string {
-  const header = columns.map(csvEscape).join(",");
-  const body = rows.map((row) =>
-    columns.map((column) => csvEscape(String(row[column] ?? ""))).join(","),
-  );
-  return `${[header, ...body].join("\n")}\n`;
+  const lines = [
+    columns.map(csvEscape).join(","),
+    ...rows.map((row) => columns.map((column) => csvEscape(String(row[column] ?? ""))).join(",")),
+  ];
+  return `${lines.join("\n")}\n`;
 }
 
 export function resolveOutputFormat(options: {
-  format?: string;
   json?: boolean;
+  format?: string;
 }): OutputFormat {
-  if (options.format) {
-    const format = options.format.trim().toLowerCase();
-    if (format === "table" || format === "json" || format === "csv") {
-      return format;
-    }
-    throw new Error(`Unsupported format "${options.format}". Use table, json, or csv.`);
-  }
   if (options.json) {
     return "json";
   }
-  return "table";
+  const format = (options.format ?? "table").trim().toLowerCase();
+  if (format === "table" || format === "json" || format === "csv") {
+    return format;
+  }
+  throw new Error(`Unsupported format "${options.format}". Use table, json, or csv.`);
+}
+
+export function writeFormattedOutput(text: string, outputPath?: string): void {
+  if (outputPath) {
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, text, "utf8");
+    return;
+  }
+  process.stdout.write(text);
 }
 
 export function emitFormattedOutput(input: {
@@ -90,8 +98,7 @@ export function emitFormattedOutput(input: {
   }
 
   if (input.outputPath) {
-    mkdirSync(dirname(input.outputPath), { recursive: true });
-    writeFileSync(input.outputPath, text, "utf8");
+    writeFormattedOutput(text, input.outputPath);
     process.stderr.write(`Wrote ${input.outputPath}\n`);
     return;
   }

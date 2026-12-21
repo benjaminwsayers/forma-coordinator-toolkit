@@ -69,8 +69,31 @@ export interface ReviewSummary {
   name: string;
   status: string;
   sequenceId?: number;
+  workflowId?: string;
+  workflowName?: string;
+  currentStepId?: string;
+  currentStepName?: string;
+  currentStepDueDate?: string;
   createdAt?: string;
+  updatedAt?: string;
   finishedAt?: string;
+}
+
+export interface ReviewWorkflowStepSummary {
+  id: string;
+  name: string;
+  type?: string;
+}
+
+export interface ReviewWorkflowSummary {
+  id: string;
+  name: string;
+  status: string;
+  description?: string;
+  stepCount: number;
+  steps: ReviewWorkflowStepSummary[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface IssueSummary {
@@ -78,8 +101,20 @@ export interface IssueSummary {
   displayId?: number;
   title: string;
   status: string;
+  issueTypeId?: string;
+  issueSubtypeId?: string;
+  type?: string;
+  subtype?: string;
   assignedTo?: string;
+  assignedToType?: string;
   dueDate?: string;
+  overdue?: boolean;
+}
+
+export interface IssueTypeSummary {
+  id: string;
+  title: string;
+  subtypes: Array<{ id: string; title: string }>;
 }
 
 export interface StatusCounts {
@@ -102,4 +137,15 @@ export interface JsonApiResource {
       };
     };
   };
+}
+
+export interface HubWarning {
+  httpStatus?: string;
+  title?: string;
+  detail?: string;
+}
+
+export interface HubInspection {
+  hubs: HubSummary[];
+  warnings: HubWarning[];
 }
