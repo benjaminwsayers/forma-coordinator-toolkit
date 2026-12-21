@@ -1,0 +1,26 @@
+{
+  "pagination": {
+    "limit": 200,
+    "offset": 0,
+    "totalResults": 1
+  },
+  "results": [
+    {
+      "id": "user-example-0001",
+      "name": "Alex Coordinator",
+      "email": "alex.coordinator@example.com",
+      "status": "active",
+      "companyId": "company-example-0001",
+      "companyName": "Example Studio",
+      "roles": [{ "id": "role-example-0001", "name": "Coordinator" }],
+      "accessLevels": {
+        "accountAdmin": true,
+        "projectAdmin": true,
+        "executive": false
+      },
+      "products": [
+        { "key": "docs", "access": "administrator" }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,9 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";
+import { loadConfig } from "../core/config.js";
 import { loadDotEnv } from "../core/env.js";
+import { redactSecrets } from "../core/redact.js";
 import { createSession } from "../core/session.js";
 import {
   auditPermissions,
@@ -13,6 +15,7 @@ import {
   listIssues,
   listProjects,
   listReviews,
+  runDoctor,
   whoami,
 } from "../tools/index.js";
 
@@ -27,7 +30,7 @@ function textResult(value: unknown) {
 function errorResult(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   return {
-    content: [{ type: "text" as const, text: message }],
+    content: [{ type: "text" as const, text: redactSecrets(message) }],
     isError: true,
   };
 }
@@ -50,13 +53,39 @@ function createServer(): McpServer {
   server.registerTool(
     "whoami",
     {
-      description: "Verify APS login and return the current user profile.",
+      description:
+        "Verify APS login and return the current user, token kind, scopes, and expiry. Never returns raw tokens.",
       inputSchema: z.object({}),
     },
     async () => {
       try {
         const session = createSession({ allowWrites: false });
         return textResult(await whoami({ api: session.api, config: session.config }));
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "doctor",
+    {
+      description:
+        "Read-only APS provisioning doctor: app config, custom integration, region, token type, and admin rights.",
+      inputSchema: z.object({
+        hubId: z.string().optional().describe("Optional hub ID to inspect"),
+        projectId: z.string().optional().describe("Optional project ID to inspect"),
+      }),
+    },
+    async ({ hubId, projectId }) => {
+      try {
+        const config = loadConfig({ requireClientId: false });
+        const session = config.clientId && getAuthStatus(config).loggedIn
+          ? createSession({ allowWrites: false })
+          : undefined;
+        return textResult(
+          await runDoctor(config, session?.api, { hubId, projectId }),
+        );
       } catch (error) {
         return errorResult(error);
       }
